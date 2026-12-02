@@ -48,8 +48,8 @@ inputs: {
     substituteInPlace $out/plugins/panels/elsewhen/Panel.qml \
       --replace-fail '/usr/share/zoneinfo/zone1970.tab' '/etc/zoneinfo/zone1970.tab'
     substituteInPlace $out/services/AppLibrary.qml \
-      --replace-fail 'do dirs="$dirs $d/icons"; done;' 'do dirs="$dirs $d/icons"; pixmaps="$pixmaps $d/pixmaps"; done;' \
-      --replace-fail 'find /usr/share/pixmaps -maxdepth 1' 'find /usr/share/pixmaps $pixmaps -maxdepth 1'
+      --replace-fail 'for d in "''${xdg_dirs[@]}"; do [[ -n $d ]] && dirs+=("$d/icons"); done;' 'pixmaps=(); for d in "''${xdg_dirs[@]}"; do [[ -n $d ]] && dirs+=("$d/icons") && pixmaps+=("$d/pixmaps"); done;' \
+      --replace-fail 'find /usr/share/pixmaps -maxdepth 1' 'find /usr/share/pixmaps "''${pixmaps[@]}" -maxdepth 1'
   '';
 
   shellTree = pkgs.runCommand "omarchy-shell-tree" {} ''

@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  cmake,
   pkg-config,
   qt6,
   qt6Packages,
@@ -13,16 +14,17 @@
 # (signed.desktop runs `signed open %f` and claims application/pdf).
 stdenv.mkDerivation (finalAttrs: {
   pname = "signed";
-  version = "0.3.1";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "signed";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-fH5jXdO0uNsRblramzU0lcP3Dvv7pMZjf41FdE3lKjY=";
+    hash = "sha256-gTaHcPbmHrXbg8qWuWrSgprEyy34imRrQUFPK4uBh0A=";
   };
 
-  nativeBuildInputs = [qt6.qmake qt6.wrapQtAppsHook pkg-config];
+  # bin/build runs cmake and cmake --build. The cmake hook does the same steps.
+  nativeBuildInputs = [cmake pkg-config qt6.wrapQtAppsHook];
   buildInputs = [
     qt6.qtbase
     qt6.qtdeclarative
@@ -31,14 +33,15 @@ stdenv.mkDerivation (finalAttrs: {
     qpdf
   ];
 
-  # The project file has no install target. Install the same files as the
-  # upstream PKGBUILD by hand.
+  # The project has no install target. Install the same files as the
+  # upstream PKGBUILD by hand. The cmake hook builds in build/.
   installPhase = ''
     runHook preInstall
     install -Dm755 signed $out/bin/signed
-    install -Dm644 pkgbuild/signed.svg $out/share/icons/hicolor/scalable/apps/signed.svg
-    install -Dm644 pkgbuild/signed.desktop $out/share/applications/signed.desktop
-    install -Dm644 README.md $out/share/doc/signed/README.md
+    install -Dm644 ../LICENSE $out/share/licenses/signed/LICENSE
+    install -Dm644 ../pkgbuild/signed.svg $out/share/icons/hicolor/scalable/apps/signed.svg
+    install -Dm644 ../pkgbuild/signed.desktop $out/share/applications/signed.desktop
+    install -Dm644 ../README.md $out/share/doc/signed/README.md
     runHook postInstall
   '';
 

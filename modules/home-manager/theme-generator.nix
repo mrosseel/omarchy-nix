@@ -20,13 +20,29 @@ inputs: {
     then themeSourceMap.${themeName}
     else themeName;
 
+  # Omarchy 4.6 ships the background stills, intro videos and loops in their
+  # own packages, into each theme's backgrounds/ directory.
+  backgroundPackages = map (name: pkgs.callPackage ../../packages/${name}.nix {}) [
+    "omarchy-themes-backgrounds"
+    "omarchy-themes-intros"
+    "omarchy-themes-loops"
+  ];
+
   # Theme dir = the checked-in configs, rendered offline from each theme's
-  # upstream colors.toml with `omarchy-theme-set-templates` (see OMARCHY4-PORT.md).
-  # That covers foot.ini too, which quattro now generates from the same source.
-  themeDir = themeName:
+  # upstream colors.toml with `omarchy-theme-set-templates` (see OMARCHY4-PORT.md),
+  # plus the packaged backgrounds.
+  themeDir = themeName: let
+    source = getThemeSource themeName;
+  in
     pkgs.runCommand "omarchy-theme-${themeName}" {} ''
-      cp -r ${../../config/themes/${getThemeSource themeName}} $out
+      cp -r ${../../config/themes/${source}} $out
       chmod -R u+w $out
+      mkdir -p $out/backgrounds
+      for pkg in ${lib.concatStringsSep " " (map toString backgroundPackages)}; do
+        if [ -d $pkg/share/omarchy/themes/${source}/backgrounds ]; then
+          cp -r --no-preserve=mode $pkg/share/omarchy/themes/${source}/backgrounds/. $out/backgrounds/
+        fi
+      done
     '';
 in {
   # Install each theme directory individually

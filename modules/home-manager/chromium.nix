@@ -36,12 +36,24 @@
     --ozone-platform=wayland
     --ozone-platform-hint=wayland
     --password-store=gnome-libsecret
-    --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar
+    --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
     --load-extension=~/.local/share/omarchy/default/chromium/extensions/copy-url,~/.local/share/omarchy/default/chromium/extensions/whatsapp-slim
     --no-default-browser-check
+    --no-first-run
     # Chromium crash workaround for Wayland color management on Hyprland
     # See https://github.com/hyprwm/Hyprland/issues/11957
     --disable-features=WaylandWpColorManagerV1
+  '';
+
+  # Upstream config/chrome-flags.conf (4.6). Chrome ignores --load-extension;
+  # its extensions come from the managed policy (modules/nixos/browser-policies.nix).
+  xdg.configFile."chrome-flags.conf".text = ''
+    --ozone-platform=wayland
+    --ozone-platform-hint=wayland
+    --password-store=gnome-libsecret
+    --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
+    --no-default-browser-check
+    --no-first-run
   '';
 
   # Chromium preferences for dark mode. Chromium writes Preferences itself, so

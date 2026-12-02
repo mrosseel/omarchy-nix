@@ -163,5 +163,27 @@ in {
       # drop-in's numeric prefix does.
       systemd.services.fprintd.serviceConfig.TimeoutStopSec = lib.mkDefault "3s";
     })
+
+    {
+      # install/post-install/udev.sh: the logged-in user controls a Shure MV7+
+      # microphone's onboard DSP over hidraw (omarchy-audio-mv7plus).
+      services.udev.packages = [
+        (pkgs.writeTextDir "lib/udev/rules.d/62-shure-mv7plus.rules"
+          (builtins.readFile ../../default/udev/shure-mv7plus.rules))
+      ];
+
+      # default/systemd/user/wireplumber.service.d/20-omarchy-soundwire.conf:
+      # WirePlumber waits at login until SoundWire audio peripherals have
+      # enumerated, or it picks a profile without the speakers.
+      systemd.user.services.wireplumber.serviceConfig.ExecStartPre = [
+        "-%h/.local/share/omarchy/bin/omarchy-hw-wait-soundwire"
+      ];
+
+      # default/systemd/system-sleep/omarchy-sleep-stats: battery drain and
+      # S0ix residency across each sleep, for the power panel.
+      environment.etc."systemd/system-sleep/omarchy-sleep-stats".source =
+        sleepHook "omarchy-sleep-stats" [pkgs.coreutils pkgs.gawk pkgs.gnused]
+        (builtins.readFile ../../default/systemd/system-sleep/omarchy-sleep-stats);
+    }
   ];
 }

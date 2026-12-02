@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  pkgs,
   ...
 }: {
   # Memory / swap tuning ported from quattro's etc/ drop-ins:
@@ -11,14 +12,20 @@
   #   etc/systemd/logind.conf.d/20-inhibit-delay.conf
   #   etc/NetworkManager/conf.d/omarchy-wifi-powersave.conf
 
-  # Compressed swap in RAM. zstd averages around 3:1, so even a full device
-  # occupies roughly a third of RAM. Priority sits above the disk swapfile.
+  # Compressed swap in RAM, capped at the smaller of half of RAM and 8 GiB.
+  # Browser pages and local AI model buffers compress at about 1.6-1.9:1, so a
+  # device sized to all of RAM can pin over half of physical memory. lzo-rle
+  # cuts swap latency over zstd. Priority sits above the disk swapfile.
+  # discard=pages frees swapped pages at runtime without the boot-time scan of
+  # the default discard=once.
   zramSwap = {
     enable = lib.mkDefault true;
-    algorithm = lib.mkDefault "zstd";
-    memoryPercent = lib.mkDefault 100;
+    algorithm = lib.mkDefault "lzo-rle";
+    memoryPercent = lib.mkDefault 50;
+    memoryMax = lib.mkDefault (8 * 1024 * 1024 * 1024);
     priority = lib.mkDefault 100;
   };
+  services.zram-generator.settings.zram0.options = lib.mkIf config.zramSwap.enable (lib.mkDefault "discard=pages");
 
   # zswap in front of swap-on-zram just double-compresses pages and breaks
   # zramctl accounting. Boot-only, so flipping it on by hand for an experiment
@@ -35,10 +42,10 @@
     "net.core.default_qdisc" = lib.mkDefault "fq";
     "net.ipv4.tcp_congestion_control" = lib.mkDefault "bbr";
 
-    # Tune reclaim for swap on zram, which is orders of magnitude faster than
-    # the disk swapfile these defaults assume.
-    "vm.swappiness" = lib.mkDefault 150;
-    "vm.vfs_cache_pressure" = lib.mkDefault 50;
+    # Prefer reclaiming clean page cache (local AI model weights, build
+    # artifacts) to swapping out live desktop pages. 1, not 0, still swaps to
+    # zram once physical RAM is full.
+    "vm.swappiness" = lib.mkDefault 1;
     "vm.page-cluster" = lib.mkDefault 0;
     "vm.watermark_boost_factor" = lib.mkDefault 0;
     "vm.watermark_scale_factor" = lib.mkDefault 125;
@@ -56,6 +63,22 @@
     "net.ipv4.conf.default.arp_ignore" = lib.mkDefault 1;
     "net.ipv4.conf.all.arp_announce" = lib.mkDefault 2;
     "net.ipv4.conf.default.arp_announce" = lib.mkDefault 2;
+
+    # quattro etc/sysctl.d/99-omarchy-desktop.conf. No split-lock sleep
+    # penalty for games, Wine and JITs. vmstat counters every 10s. Warm TCP
+    # connections skip slow start after idle, the unsent TCP queue stays at
+    # 128 KiB, and UDP/QUIC socket buffers go up to 16 MiB.
+    "kernel.split_lock_mitigate" = lib.mkDefault 0;
+    "vm.stat_interval" = lib.mkDefault 10;
+    "net.ipv4.tcp_slow_start_after_idle" = lib.mkDefault 0;
+    "net.ipv4.tcp_notsent_lowat" = lib.mkDefault 131072;
+    "net.core.rmem_max" = lib.mkDefault 16777216;
+    "net.core.wmem_max" = lib.mkDefault 16777216;
+    "net.ipv4.tcp_wmem" = lib.mkDefault "4096 16384 16777216";
+
+    # quattro etc/sysctl.d/99-omarchy-nmi-watchdog.conf. No periodic NMI
+    # interrupts. The soft-lockup watchdog stays on.
+    "kernel.nmi_watchdog" = lib.mkDefault 0;
   };
 
   # omarchy-system-sleep-lock holds a delay inhibitor so the session locks
@@ -70,15 +93,15 @@
 
   # An OOM daemon between "memory is tight" and "processes die at random".
   # systemd-oomd keys on PSI stall time, so it acts while the machine is still
-  # thrashing instead of after an allocation already failed. 50% means half of a
-  # ten-second window spent stalled on reclaim; held 20s the desktop is already
-  # unusable and losing one app is the cheaper outcome.
+  # thrashing instead of after an allocation already failed. 60% of a
+  # ten-second window spent stalled on reclaim, held for 10s, means the desktop
+  # is thrashing and losing one app is the cheaper outcome.
   # (quattro etc/systemd/oomd.conf.d/10-omarchy.conf)
   systemd.oomd = {
     enable = lib.mkDefault true;
     settings.OOM = {
-      DefaultMemoryPressureDurationSec = "20s";
-      DefaultMemoryPressureLimit = "50%";
+      DefaultMemoryPressureDurationSec = "10s";
+      DefaultMemoryPressureLimit = "60%";
     };
     # Which cgroups are eligible is set on app.slice in the user manager (below),
     # so the compositor — which runs in session.slice — is structurally
@@ -108,10 +131,119 @@
   # regulate latency once the queue fills. Whole disks only: partitions have no
   # scheduler of their own, and zram is memory with nothing to schedule.
   # (quattro etc/udev/rules.d/60-omarchy-io-scheduler.rules)
-  boot.kernelModules = ["kyber-iosched"];
+  #
+  # ntsync is quattro install/config/ntsync.sh: Proton and Wine use native NT
+  # synchronization instead of fsync/esync.
+  boot.kernelModules = ["kyber-iosched" "ntsync"];
   services.udev.extraRules = ''
     ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="nvme*|sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"
   '';
+
+  # quattro etc/udev/rules.d/60-omarchy-nvme-tuning.rules. Cap the NVMe APST
+  # exit latency at 15ms instead of the 100ms kernel default: PS3 stays
+  # allowed, the 50-100ms PS4 wake stalls do not. A value the user set is left
+  # alone. s2idle sleep power does not change.
+  services.udev.packages = [
+    (pkgs.writeTextDir "lib/udev/rules.d/60-omarchy-nvme-tuning.rules" ''
+      ACTION=="add|change", SUBSYSTEM=="nvme", KERNEL=="nvme[0-9]*", TEST=="power/pm_qos_latency_tolerance_us", ATTR{power/pm_qos_latency_tolerance_us}=="100000", ATTR{power/pm_qos_latency_tolerance_us}="15000"
+    '')
+  ];
+
+  # quattro etc/tmpfiles.d/omarchy-{thp,intel-hwp-boost,power-profiles}.conf.
+  # Transparent huge pages only for processes that ask (madvise), and no
+  # khugepaged compaction. Intel HWP boosts the clock on I/O wakeups. Both are
+  # boot-only, so a manual change stays until reboot. power-profiles-daemon
+  # keeps balanced on balance_performance on battery: Omarchy switches the
+  # profiles itself.
+  systemd.tmpfiles.rules = [
+    "w! /sys/kernel/mm/transparent_hugepage/enabled - - - - madvise"
+    "w! /sys/kernel/mm/transparent_hugepage/khugepaged/defrag - - - - 0"
+    "w! /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost - - - - 1"
+    "d /var/lib/power-profiles-daemon 0755 root root -"
+    "f /var/lib/power-profiles-daemon/state.ini 0644 root root - [State]\\nbattery_aware=false\\n"
+  ];
+
+  # quattro etc/systemd/journald.conf.d/10-omarchy.conf. A bounded journal keeps
+  # journalctl watchers like omarchy-crash-watch from mapping hundreds of
+  # megabytes into RAM.
+  services.journald.settings.Journal = {
+    SystemMaxUse = "100M";
+    RuntimeMaxUse = "32M";
+  };
+
+  # quattro etc/systemd/logind.conf.d/30-lid-external-power.conf. A closed lid
+  # on external power is a docked laptop. logind's own docked check fails each
+  # time the display re-enumerates, and the machine suspends mid-use. On power,
+  # omarchy-system-lid-close still locks when no external display is attached.
+  environment.etc."systemd/logind.conf.d/30-lid-external-power.conf".text = ''
+    [Login]
+    HandleLidSwitchExternalPower=ignore
+  '';
+
+  # quattro etc/systemd/user.conf.d/10-faster-shutdown.conf. A process that
+  # ignores SIGTERM cannot hold up the session stop past 2s.
+  systemd.user.settings.Manager.DefaultTimeoutStopSec = "2s";
+
+  # quattro etc/systemd/system/{user.slice,user-.slice,user@.service}.d and
+  # etc/systemd/user/session.slice.d. memory.low is delegated down to
+  # session.slice, which keeps the compositor, shell and audio out of swap with
+  # a higher CPU weight. app.slice stays the only systemd-oomd candidate.
+  systemd.slices."user".sliceConfig.MemoryLow = "768M";
+  systemd.slices."user-".sliceConfig.MemoryLow = "768M";
+  systemd.services."user@" = {
+    overrideStrategy = "asDropin";
+    wants = ["omarchy-high-memory.service"];
+    after = ["omarchy-high-memory.service"];
+    serviceConfig.MemoryLow = "768M";
+  };
+  systemd.user.slices."session" = {
+    overrideStrategy = "asDropin";
+    sliceConfig = {
+      MemorySwapMax = 0;
+      MemoryLow = "768M";
+      CPUWeight = 500;
+    };
+  };
+
+  # quattro default/systemd/system/omarchy-high-memory.service. On hosts with
+  # 56 GiB or more, app-graphical.slice gets a MemoryMax that leaves 11 GiB
+  # outside it. bin/omarchy-apply-high-memory writes the drop-in to /run. The
+  # unit runs the vendored script from the store, because no user's
+  # $OMARCHY_PATH exists at boot.
+  systemd.services.omarchy-high-memory = {
+    description = "Cap app-graphical.slice MemoryMax on >=56 GiB hosts (64 GiB+ RAM)";
+    unitConfig.ConditionMemory = ">=56G";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.bash}/bin/bash ${../../bin/omarchy-apply-high-memory}";
+    };
+    path = [pkgs.coreutils pkgs.gawk];
+  };
+
+  # quattro etc/systemd/user/app-models.slice and the
+  # omarchy-agent-local-model-.service.d drop-in. Local AI model containers run
+  # at a low CPU weight and are killed first, so browsers and terminals stay
+  # responsive under full model load.
+  systemd.user.slices."app-models" = {
+    description = "Omarchy Local AI Models Slice";
+    before = ["slices.target"];
+    sliceConfig.CPUWeight = 20;
+  };
+  systemd.user.services."omarchy-agent-local-model-" = {
+    overrideStrategy = "asDropin";
+    serviceConfig = {
+      Slice = "app-models.slice";
+      Nice = 10;
+      IOSchedulingClass = "best-effort";
+      IOSchedulingPriority = 7;
+      OOMScoreAdjust = 500;
+    };
+  };
+
+  # quattro etc/systemd/system/thermald.service.d/10-omarchy.conf. thermald
+  # exits at once on ThinkPads with Lenovo DYTC thermal management.
+  systemd.services.thermald.unitConfig.ConditionPathExists = lib.mkIf config.services.thermald.enable "!/sys/devices/platform/thinkpad_acpi/dytc_lapmode";
 
   # Keep Wi-Fi power save off: it trades 20-300ms latency spikes on idle links
   # for a fraction of a watt, and broken firmware (Intel BE200/BE211) drops the

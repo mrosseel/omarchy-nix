@@ -4,7 +4,6 @@
   lib,
 }: let
   plymouth-theme-omarchy = pkgs.callPackage ../packages/plymouth-theme-omarchy.nix {};
-  sddm-theme-omarchy = pkgs.callPackage ../packages/sddm-theme-omarchy.nix {};
   hyprland-preview-share-picker = pkgs.callPackage ../packages/hyprland-preview-share-picker.nix {};
   voxtype = pkgs.callPackage ../packages/voxtype.nix {};
   ttfx = pkgs.callPackage ../packages/ttfx.nix {};
@@ -21,6 +20,18 @@
   disktree = pkgs.callPackage ../packages/disktree.nix {};
   monologue = pkgs.callPackage ../packages/monologue.nix {};
   superwhisper = pkgs.callPackage ../packages/superwhisper.nix {};
+  folio = pkgs.callPackage ../packages/folio.nix {};
+  omaview = pkgs.callPackage ../packages/omaview.nix {};
+  plain = pkgs.callPackage ../packages/plain.nix {};
+  omawrite = pkgs.callPackage ../packages/omawrite.nix {};
+  omacut = pkgs.callPackage ../packages/omacut.nix {};
+  omarchy-app-icons = pkgs.callPackage ../packages/omarchy-app-icons.nix {};
+  fantasi = pkgs.callPackage ../packages/fantasi.nix {};
+  flowtunes = pkgs.callPackage ../packages/flowtunes.nix {};
+  cards = pkgs.callPackage ../packages/cards.nix {};
+  checkmate = pkgs.callPackage ../packages/checkmate.nix {};
+  pi-coding-agent = pkgs.callPackage ../packages/pi-coding-agent.nix {};
+  playwright-cli = pkgs.callPackage ../packages/playwright-cli.nix {};
   # fcitx5 with the addons upstream installs for Japanese, Korean and Chinese
   # (install/omarchy-base.packages). omarchy-fcitx5.service runs this build.
   fcitx5 = pkgs.qt6Packages.fcitx5-with-addons.override {
@@ -55,7 +66,6 @@ in {
       pavucontrol
       brightnessctl
       ffmpeg
-      nautilus
       hyprshot
       hyprpicker
       hyprsunset
@@ -77,6 +87,12 @@ in {
       desktop-file-utils # update-desktop-database for webapp-remove
       e2fsprogs # chattr for disk-speedtest and hibernation-setup
       v4l-utils # v4l2-ctl for the screen recording webcam overlay
+      ghostscript # driverless printers print again (4.6)
+      pciutils # lspci for the omarchy-hw-* probes; Arch has it in the base system
+      iw # omarchy-network-band and omarchy-network-wifi
+      xorg.xrandr # 4.6 base package
+      adwaita-icon-theme # Adwaita icons and cursors; 4.6 dropped Yaru for them
+      omarchy-app-icons # applications/icons in hicolor, as omarchy-settings installs them
 
       # Terminal emulators
       ghostty
@@ -99,7 +115,6 @@ in {
       # modules/home-manager/omarchy-shell.nix).
       glib # gsettings, used by omarchy-theme-set-gnome for the GTK light/dark theme
       imagemagick # thumbnails for omarchy-menu-images (theme/background pickers), transcode, bar-text-color
-      udiskie # automount removable drives (upstream autostart)
       fcitx5 # input method with addons (see the let binding above)
       fcitx5-gtk
       qt6Packages.fcitx5-qt
@@ -120,6 +135,9 @@ in {
       unzip
       wget
       gnumake
+      cmake # Omarchy apps build with CMake (omarchy-make-app)
+      nodejs # 4.6 base package, for agent CLIs and Game Vibes Studio
+      uv # 4.6 base package
       # The python scripts in bin/ (omarchy-file-select, omarchy-agent-usage-*,
       # omarchy-dev-font) run `#!/usr/bin/env python3`. Arch's python-gobject is
       # a system package there; here the interpreter on PATH has to carry it.
@@ -153,11 +171,21 @@ in {
       (
         if cfg.browser == "brave"
         then brave
+        else if cfg.browser == "chrome"
+        then google-chrome
         else chromium
       )
       obsidian
       vlc
-      mpv
+      folio # Files: 4.6 replaced Nautilus with Folio
+      omaview # 4.6 replaced imv and mpv with Omaview
+      plain # 4.6 default editor
+      omawrite # Markdown files open in Omawrite
+      omacut # video editor
+      fantasi # image, video and music models (4.6 default app)
+      flowtunes # music (4.6 default app)
+      cards # 4.6 default game
+      checkmate # 4.6 default game (Chess)
       omacalc # quattro replaced gnome-calculator with omacalc
       loupe
       krita
@@ -195,6 +223,8 @@ in {
       # Development tools
       github-desktop
       gh
+      pi-coding-agent # Pi: 4.6 ships it as a package and opens local models in it
+      playwright-cli # the agents' look tools screenshot pages with it
 
       # Containers
       docker-compose
@@ -204,9 +234,8 @@ in {
       mariadb.client
       postgresql.lib
 
-      # Nautilus enhancements
+      # Thumbnails in Files
       ffmpegthumbnailer
-      sushi
 
       # Credential storage
       gnome-keyring
@@ -224,10 +253,5 @@ in {
   # Plymouth theme
   plymouthThemes = [
     plymouth-theme-omarchy
-  ];
-
-  # SDDM theme
-  sddmThemes = [
-    sddm-theme-omarchy
   ];
 }

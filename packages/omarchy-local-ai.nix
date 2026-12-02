@@ -14,13 +14,13 @@
 # which runs `omarchy-local-ai` from PATH.
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "omarchy-local-ai";
-  version = "0.4.0";
+  version = "0.21.0";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-local-ai";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-0c0oW+FkQgBwma/ajH1yglXJDM7wOK+Gc7ji8EAPIcY=";
+    hash = "sha256-UIRJWtJi9YZ5W1eSSEtpTT8eb6oy+l7OcZ7tHhCh0vw=";
   };
 
   dontBuild = true;

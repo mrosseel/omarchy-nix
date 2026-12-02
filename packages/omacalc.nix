@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  cmake,
   qt6,
 }:
 # quattro replaced gnome-calculator with omacalc, which follows the Omarchy
@@ -9,28 +10,29 @@
 # default/hypr/bindings/applications.lua.
 stdenv.mkDerivation (finalAttrs: {
   pname = "omacalc";
-  version = "0.3.1";
+  version = "0.4.2";
 
   src = fetchFromGitHub {
     owner = "omacom-io";
     repo = "omacalc";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Q1LGLTmMz8jqPGptyp8oZKr3iCM2YTR0f/NbmPY8AFQ=";
+    hash = "sha256-7VnysQdDX9I/a1hQZjcZlvLy9ioxeC4UDls/FSYIQtw=";
   };
 
-  # bin/build runs qmake6 and make. The qmake hook does the same steps.
-  nativeBuildInputs = [qt6.qmake qt6.wrapQtAppsHook];
-  buildInputs = [qt6.qtbase qt6.qtdeclarative];
+  # bin/build runs cmake and cmake --build. The cmake hook does the same steps.
+  nativeBuildInputs = [cmake qt6.wrapQtAppsHook];
+  buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtwayland];
 
   # The project has no install target. Install the same files as the PKGBUILD.
-  # The iA Writer fonts are compiled into the binary as Qt resources.
+  # The iA Writer fonts are compiled into the binary as Qt resources. The cmake
+  # hook builds in build/.
   installPhase = ''
     runHook preInstall
     install -Dm755 omacalc $out/bin/omacalc
-    install -Dm644 LICENSE $out/share/licenses/omacalc/LICENSE
-    install -Dm644 fonts/OFL.txt $out/share/licenses/omacalc/OFL.txt
-    install -Dm644 pkgbuild/omacalc.svg $out/share/icons/hicolor/scalable/apps/omacalc.svg
-    install -Dm644 pkgbuild/omacalc.desktop $out/share/applications/omacalc.desktop
+    install -Dm644 ../LICENSE $out/share/licenses/omacalc/LICENSE
+    install -Dm644 ../fonts/OFL.txt $out/share/licenses/omacalc/OFL.txt
+    install -Dm644 ../pkgbuild/omacalc.svg $out/share/icons/hicolor/scalable/apps/omacalc.svg
+    install -Dm644 ../pkgbuild/omacalc.desktop $out/share/applications/omacalc.desktop
     runHook postInstall
   '';
 

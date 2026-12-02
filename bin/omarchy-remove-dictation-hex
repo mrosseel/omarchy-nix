@@ -5,6 +5,7 @@
 
 set -e
 
+echo "Removing Hex dictation..."
 systemctl --user disable --now hex.service 2>/dev/null || true
 # Omarchy-Nix: set omarchy.hex.enable = false and rebuild to remove the package
 # itself.

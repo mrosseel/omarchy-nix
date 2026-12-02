@@ -1,6 +1,8 @@
 #!/bin/bash
 
 # omarchy:summary=Set up fingerprint authentication for sudo, polkit, and lock screen
+# omarchy:args=[--terminal]
+# omarchy:requires-sudo=true
 
 set -e
 
@@ -9,6 +11,10 @@ set -e
 # sed-editing /etc/pam.d here would be overwritten on rebuild. The platform
 # enable-fingerprint hook (omarchy-lifecycle-dispatch) is Arch-only and is left
 # out.
+#
+# Nix deviation: upstream hands the desktop case to the full-screen
+# fingerprint panel, whose root helper installs packages with pacman and edits
+# /etc/pam.d. Neither applies here, so the setup always runs in this script.
 
 # A property of fprintd's default reader, such as its name or scan-type ("press"
 # for a sensor that takes separate touches, "swipe" for one that reads a moving

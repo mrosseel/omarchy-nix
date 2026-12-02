@@ -42,7 +42,7 @@
 # the store. The vendor checks the archive with Minisign. Nix pins it with a
 # fixed hash instead.
 let
-  version = "1.1.3";
+  version = "1.3.1";
   oprCommit = "c00af952f854d369c4c612f15220505923429a54";
   oprFile = name: hash:
     fetchurl {
@@ -52,11 +52,11 @@ let
   sources = {
     x86_64-linux = {
       arch = "x86_64";
-      hash = "sha256-bUBT9ZdndIJOEHQp2iNHSTvJZZrdFVSgI+3sDNU0C/w=";
+      hash = "sha256-RkpzLKbJKNPyuLuUaHF2p1yisJwYYzPTTZTQUcy18OQ=";
     };
     aarch64-linux = {
       arch = "aarch64";
-      hash = "sha256-+7xDMkrmwpuhcmW40hToTaOYg0WVhDr08ZcbayjgiZw=";
+      hash = "sha256-pEDIXqMb2ww8Oz3pcaBCQCzGmO+ifFTcVzyVU/0o8G8=";
     };
   };
   source =

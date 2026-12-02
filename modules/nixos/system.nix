@@ -17,6 +17,9 @@ in {
     # The idle service, omarchy-system-lock and omarchy-launch-screensaver find
     # the screensaver at this Arch path, and some match its process by it.
     "L+ /usr/lib/omarchy-screensaver - - - - ${pkgs.callPackage ../../packages/omarchy-screensaver.nix {}}/lib/omarchy-screensaver"
+    # omarchy-agent-look-page runs /usr/bin/node by path, as Arch's nodejs
+    # package provides it.
+    "L+ /usr/bin/node - - - - ${pkgs.nodejs}/bin/node"
   ];
 
   security.rtkit.enable = true;
@@ -51,113 +54,9 @@ in {
     ];
   };
 
-  # UWSM integration for Hyprland (always on; SDDM relies on hyprland-uwsm.desktop)
+  # UWSM integration for Hyprland (always on; default/splash/login-session
+  # starts Hyprland through uwsm). The login screen is in login.nix.
   programs.uwsm.enable = true;
-
-  # Login configuration (matches upstream omarchy: SDDM Wayland greeter on Hyprland).
-  # Autologin path mirrors /etc/sddm.conf.d/autologin.conf from upstream install/login/sddm.sh.
-  services.displayManager = let
-    # Upstream default/sddm/hyprland.lua (#6896) gives the greeter the system
-    # keyboard layout, read from XKBLAYOUT and XKBVARIANT in /etc/vconsole.conf.
-    # Nix deviation: NixOS keeps the layout in services.xserver.xkb, not in
-    # vconsole.conf, so the same rules run here at build time.
-    xkb = config.services.xserver.xkb;
-
-    # Layouts that can't type Latin letters, and the us variants that can't
-    # either (Russian phonetic and Cherokee). Keep in step with
-    # default/hypr/input.lua.
-    nonLatinLayouts = ["af" "am" "ara" "bd" "bg" "by" "et" "ge" "gr" "il" "in" "iq" "ir" "kg" "kh" "kz" "la" "lk" "mk" "mm" "mn" "mv" "np" "rs" "ru" "sy" "th" "tj" "ua"];
-    nonLatinUsVariants = ["chr" "rus"];
-
-    layouts = lib.splitString "," xkb.layout;
-    variants = lib.splitString "," xkb.variant;
-    variantAt = i:
-      if i < builtins.length variants
-      then builtins.elemAt variants i
-      else "";
-    removeAt = i: list: lib.sublist 0 i list ++ lib.drop (i + 1) list;
-
-    # A greeter that can't type Latin letters can't take a password either, so
-    # a non-Latin layout gets us in front, reachable back with Left Alt + Right
-    # Alt. Variants pair with layouts by position. An existing us entry moves to
-    # the front with its variant instead of adding a duplicate toggle stop.
-    usIndex =
-      lib.findFirst
-      (i: builtins.elemAt layouts i == "us" && !(lib.elem (variantAt i) nonLatinUsVariants))
-      null
-      (lib.range 0 (builtins.length layouts - 1));
-    greeterInput =
-      if lib.elem (builtins.head layouts) nonLatinLayouts
-      then {
-        layout = lib.concatStringsSep "," (["us"]
-          ++ (
-            if usIndex == null
-            then layouts
-            else removeAt usIndex layouts
-          ));
-        variant = lib.concatStringsSep "," ([
-            (
-              if usIndex == null
-              then ""
-              else variantAt usIndex
-            )
-          ]
-          ++ (
-            if usIndex != null && usIndex < builtins.length variants
-            then removeAt usIndex variants
-            else variants
-          ));
-        options = "grp:alts_toggle";
-      }
-      else {
-        inherit (xkb) layout variant;
-        options = "";
-      };
-
-    sddmHyprlandConf =
-      pkgs.writeText "sddm-hyprland.conf"
-      (builtins.readFile ../../default/sddm/hyprland.conf
-        + ''
-
-          input {
-            kb_layout = ${greeterInput.layout}
-            kb_variant = ${greeterInput.variant}
-            kb_options = ${greeterInput.options}
-          }
-        '');
-    hyprlandPkg = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
-    loginUser =
-      if cfg.seamless_boot.username != null
-      then cfg.seamless_boot.username
-      else cfg.username;
-  in {
-    sddm = {
-      enable = true;
-      wayland.enable = true;
-      package = pkgs.kdePackages.sddm;
-      theme = "omarchy";
-      extraPackages = packages.sddmThemes;
-      autoNumlock = false;
-      settings = {
-        Theme.CursorTheme = lib.mkDefault "";
-        # Wayland greeter runs on a minimal Hyprland compositor
-        Wayland.CompositorCommand = "${hyprlandPkg}/bin/Hyprland --config ${sddmHyprlandConf}";
-        # Match upstream: Wayland-only, no X11 fallback (omarchy commit 4eb3a919)
-        General.DisplayServer = "wayland";
-      };
-    };
-    defaultSession = "hyprland-uwsm";
-    autoLogin = lib.mkIf cfg.seamless_boot.enable {
-      enable = true;
-      user = loginUser;
-    };
-  };
-
-  # Upstream installs /etc/pam.d/sddm and then strips the gnome-keyring auth/password
-  # lines to avoid creating an encrypted login keyring that conflicts with
-  # passwordless Default_keyring auto-unlock. NixOS exposes that knob directly.
-  security.pam.services.sddm.enableGnomeKeyring = false;
-  security.pam.services.sddm-autologin.enableGnomeKeyring = false;
 
   # Omarchy 4 shell lock screen authenticates against this PAM service
   # (shell/plugins/lock PamContext config:"omarchy-lock-password"). The default
@@ -231,7 +130,7 @@ in {
   # this package.
   services.power-profiles-daemon.package = lib.mkDefault (pkgs.callPackage ../../packages/omarchy-power-profiles-daemon.nix {});
 
-  # Credential storage for apps (gnome-keyring); SDDM PAM lines configured above.
+  # Credential storage for apps (gnome-keyring); greetd PAM lines are in login.nix.
   services.gnome.gnome-keyring.enable = true;
 
   # Notice dropped SSH connections within a minute instead of hanging until TCP

@@ -14,13 +14,13 @@
 # inputs, so the plugin sees the same headers and compiler as the compositor.
 hyprland.stdenv.mkDerivation (finalAttrs: {
   pname = "omarchy-hyprland-titlebars";
-  version = "0.3.0";
+  version = "0.7.2";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omarchy-hyprland-titlebars";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-9IvWEwzormNICqCI2V1ss64hes6FNOWFsKc2GcM+6V4=";
+    hash = "sha256-rOKWEidWz/En4PCX3afg8jadTy1tGNcsh8RZm0nTtDw=";
   };
 
   nativeBuildInputs = [cmake pkg-config];

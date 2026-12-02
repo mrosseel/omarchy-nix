@@ -30,13 +30,15 @@ inputs: {
   browserCmd =
     if cfg.browser == "brave"
     then "${launchOrFocus} brave 'brave --new-window --ozone-platform=wayland'"
+    else if cfg.browser == "chrome"
+    then "${launchOrFocus} google-chrome 'google-chrome-stable --new-window --ozone-platform=wayland'"
     else "${launchOrFocus} chromium 'chromium --new-window --ozone-platform=wayland'";
   varSubst =
     lib.replaceStrings
     ["$terminal" "$fileManager" "$browser" "$music" "$passwordManager" "$messenger" "$webapp"]
     [
       cfg.terminal
-      "${launchOrFocus} nautilus 'nautilus --new-window'"
+      "~/.local/share/omarchy/bin/omarchy-launch-files"
       browserCmd
       "${launchOrFocus} spotify spotify"
       "${launchOrFocus} 1password 1password"
@@ -112,7 +114,7 @@ inputs: {
 
   autostartLua = ''
     -- Extra autostart on top of the Omarchy defaults (quickshell, fcitx5,
-    -- udiskie, power profiles, monitor-watch all live in default.hypr.autostart).
+    -- drive automount, power profiles, monitor-watch all live in default.hypr.autostart).
     -- Clipboard is owned by omarchy-shell (shell/plugins/clipboard) as of v4;
     -- upstream dropped the old wl-clip-persist + clipse autostart. The port's
     -- omarchy-shell clipboard watcher works once the shell runs current QML,

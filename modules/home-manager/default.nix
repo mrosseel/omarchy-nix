@@ -109,7 +109,6 @@ in {
     ./battery-monitor.nix
     ./voxtype.nix
     ./fonts.nix
-    ./imv.nix
     ./papers.nix
     ./zellij.nix
     ./tmux.nix
@@ -193,7 +192,6 @@ in {
     # Hyprland-specific list before mimeapps.list, where the browser itself
     # stays.
     ".config/hyprland-mimeapps.list".source = ../../config/hyprland-mimeapps.list;
-    ".local/share/applications/omarchy-browser.desktop".source = ../../applications/omarchy-browser.desktop;
     # Upstream config/autostart/org.fcitx.Fcitx5.desktop: the fcitx5 package
     # ships an XDG autostart entry, and that instance grabs the D-Bus name
     # first, leaving omarchy-fcitx5.service in an endless restart loop.
@@ -211,6 +209,36 @@ in {
       recursive = true;
     };
     ".local/share/omarchy/version".source = ../../default/omarchy-version;
+    # Icon sets (papercraft, arcade, original). omarchy-theme-set-icons draws
+    # the current set in the theme's colors.
+    ".local/share/omarchy/icons" = {
+      source = ../../icons;
+      recursive = true;
+    };
+    # Launchers that omarchy-refresh-applications, omarchy-cmd-editor-mimetypes
+    # and the gaming installers copy from.
+    ".local/share/omarchy/applications" = {
+      source = ../../applications;
+      recursive = true;
+    };
+    # Agent harness launchers (omarchy-agent-launcher), Game Vibes, the
+    # region's launcher list, theme and time zones, and the webcam tunings.
+    ".local/share/omarchy/default/applications" = {
+      source = ../../default/applications;
+      recursive = true;
+    };
+    ".local/share/omarchy/default/games" = {
+      source = ../../default/games;
+      recursive = true;
+    };
+    ".local/share/omarchy/default/regions" = {
+      source = ../../default/regions;
+      recursive = true;
+    };
+    ".local/share/omarchy/default/camera" = {
+      source = ../../default/camera;
+      recursive = true;
+    };
     # Agent skills. omarchy-agent-crash reads diagnose-crash/SKILL.md from here,
     # and the omarchy skill is linked into every agent's skills dir below.
     # omarchy-refresh-herdr-app copies these keys into ~/.config/herdr-app.
@@ -258,11 +286,6 @@ in {
       source = ../../default/gtk;
       recursive = true;
     };
-    # omarchy-launch-slack runs default/slack/launcher.py.
-    ".local/share/omarchy/default/slack" = {
-      source = ../../default/slack;
-      recursive = true;
-    };
     # Session defaults (TERMINAL, EDITOR, HYPRLAND_NO_RT). The uwsm env file
     # below sources this copy.
     ".local/share/omarchy/default/uwsm" = {
@@ -278,18 +301,17 @@ in {
       # Omarchy session defaults. Override them in ~/.config/uwsm/default.
       . "$HOME/.local/share/omarchy/default/uwsm/default"
       [ -f "$HOME/.config/uwsm/default" ] && . "$HOME/.config/uwsm/default"
+
+      # Raise Mesa and NVIDIA shader cache caps from their 1 GiB defaults to avoid
+      # shader eviction and recompile stutters across browsers, games, and desktop apps.
+      export MESA_SHADER_CACHE_MAX_SIZE="''${MESA_SHADER_CACHE_MAX_SIZE:-4G}"
+      export __GL_SHADER_DISK_CACHE_SIZE="''${__GL_SHADER_DISK_CACHE_SIZE:-4294967296}"
     '';
     # Hook sample tree (read-only source under $OMARCHY_PATH); the activation
     # below seeds copies into ~/.config/omarchy/hooks/ so users can rename
     # *.sample to enable a hook.
     ".local/share/omarchy/default/hooks" = {
       source = ../../config/omarchy/hooks;
-      recursive = true;
-    };
-    # Nautilus-python extensions (Send via LocalSend, Transcode) — upstream
-    # install/config/nautilus-python.sh copies these to the same location.
-    ".local/share/nautilus-python/extensions" = {
-      source = ../../default/nautilus-python/extensions;
       recursive = true;
     };
     # WirePlumber drop-ins (Bluetooth A2DP auto-connect) — upstream
@@ -567,6 +589,7 @@ in {
       ConditionPathIsDirectory = "/sys/class/bluetooth";
       After = ["dbus.socket"];
       Requires = ["dbus.socket"];
+      PartOf = ["graphical-session.target"];
     };
     Service = {
       Type = "simple";
@@ -578,11 +601,55 @@ in {
     Install.WantedBy = ["graphical-session.target"];
   };
 
-  # Announce process crashes and offer an AI diagnosis
+  # Keep the default browser running hidden so it opens at once
+  # (default/systemd/user/omarchy-browser-prewarm.service). Not enabled:
+  # default/hypr/autostart.lua starts it after the session is up.
+  systemd.user.services.omarchy-browser-prewarm = {
+    Unit = {
+      Description = "Keep the default browser running hidden so it opens instantly";
+      After = ["graphical-session.target"];
+      PartOf = ["graphical-session.target"];
+      ConditionEnvironment = "WAYLAND_DISPLAY";
+      ConditionMemory = ">=5G";
+    };
+    Service = {
+      Type = "exec";
+      ExecStart = "%h/.local/share/omarchy/bin/omarchy-launch-browser-prewarm";
+      StandardOutput = "null";
+      StandardError = "null";
+      Restart = "on-failure";
+    };
+  };
+
+  # Restart the bar clock when the system clock or time zone jumps
+  # (default/systemd/user/omarchy-clock-resync.{service,timer}).
+  systemd.user.services.omarchy-clock-resync = {
+    Unit = {
+      Description = "Restart the bar clock after the system clock jumped";
+      ConditionEnvironment = ["OMARCHY_PATH" "WAYLAND_DISPLAY"];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "%h/.local/share/omarchy/bin/omarchy-shell -q omarchy.clock resync";
+    };
+  };
+  systemd.user.timers.omarchy-clock-resync = {
+    Unit = {
+      Description = "Watch for the system clock jumping";
+      PartOf = ["graphical-session.target"];
+    };
+    Timer = {
+      OnClockChange = true;
+      OnTimezoneChange = true;
+    };
+    Install.WantedBy = ["graphical-session.target"];
+  };
+
+  # Announce process crashes and out-of-memory kills
   # (default/systemd/user/omarchy-crash-watch.service).
   systemd.user.services.omarchy-crash-watch = {
     Unit = {
-      Description = "Announce process crashes and offer an AI diagnosis";
+      Description = "Announce process crashes and out-of-memory kills";
       After = ["graphical-session.target"];
       PartOf = ["graphical-session.target"];
       ConditionEnvironment = "WAYLAND_DISPLAY";

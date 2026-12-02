@@ -6,7 +6,7 @@
     # and omarchy-hyprland-titlebars only loads into the Hyprland it was built
     # against. 0.56 already fixed alpha premultiplication (hyprwm/Hyprland#14403),
     # which quattro's opacity values are tuned for.
-    hyprland.url = "github:hyprwm/Hyprland/v0.57.1";
+    hyprland.url = "github:hyprwm/Hyprland/v0.57.2";
     nix-colors.url = "github:misterio77/nix-colors";
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -22,7 +22,7 @@
     # Hex dictation, built from source with the vendor's own nix/package.nix.
     # Upstream installs the prebuilt hex-bin; the source is MIT.
     hex = {
-      url = "github:anomalyco/hex/v3.3.0";
+      url = "github:anomalyco/hex/v3.5.2";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };

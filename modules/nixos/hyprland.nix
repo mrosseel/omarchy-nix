@@ -63,25 +63,11 @@ in {
   environment.etc."xkb/rules/evdev".source = ../../etc/xkb/rules/evdev;
   environment.etc."xkb/symbols/omarchy".source = ../../etc/xkb/symbols/omarchy;
 
-  # Override the auto-generated desktop file with our fixed version.
-  # SDDM picks the session whose name contains "uwsm" (see default/sddm/omarchy/Main.qml).
-  environment.systemPackages = [
-    (pkgs.runCommand "hyprland-uwsm-override" {} ''
-            mkdir -p $out/share/wayland-sessions
-            cat > $out/share/wayland-sessions/hyprland-uwsm.desktop <<EOF
-      [Desktop Entry]
-      Name=Hyprland (UWSM)
-      Comment=Hyprland compositor managed by UWSM
-      Exec=${pkgs.uwsm}/bin/uwsm start -F -- start-hyprland
-      Type=Application
-      EOF
-    '')
-  ];
-
   services.dbus.enable = true;
   xdg.portal = {
     enable = true;
-    extraPortals = [pkgs.xdg-desktop-portal-gtk pkgs.xdg-desktop-portal-gnome];
+    # Folio is the Files portal (FileChooser, below).
+    extraPortals = [pkgs.xdg-desktop-portal-gtk pkgs.xdg-desktop-portal-gnome (pkgs.callPackage ../../packages/folio.nix {})];
     config.common.default = "*";
     config.hyprland.default = ["hyprland" "gtk"];
     # Upstream config/xdg-desktop-portal/hyprland-portals.conf. The gnome-keyring
@@ -89,11 +75,13 @@ in {
     config.hyprland."org.freedesktop.impl.portal.Secret" = ["gnome-keyring"];
   };
 
-  # Deviation from Omarchy: the file chooser comes from the GNOME portal (GTK4)
-  # and not the GTK portal (GTK3). The GTK3 chooser is local-only by default and
-  # the GTK portal never turns that off, so Other Locations shows no network
-  # hosts and no Connect to Server field. The GTK4 chooser has no such filter.
-  xdg.portal.config.hyprland."org.freedesktop.impl.portal.FileChooser" = ["gnome"];
+  # Omarchy 4.6: other apps' Open and Save dialogs are Files (Folio's portal).
+  # Deviation from Omarchy: the fallback is the GNOME portal (GTK4), not the
+  # GTK portal (GTK3). The GTK3 chooser is local-only by default and the GTK
+  # portal never turns that off, so it shows no network hosts.
+  xdg.portal.config.hyprland."org.freedesktop.impl.portal.FileChooser" = ["folio" "gnome"];
+  # Folio also answers org.freedesktop.FileManager1 ("Show in folder").
+  services.dbus.packages = [(pkgs.callPackage ../../packages/folio.nix {})];
 
   # Enable InputCapture portal for screen sharing applications like Deskflow
   xdg.portal.config.hyprland."org.freedesktop.impl.portal.InputCapture" = ["hyprland"];

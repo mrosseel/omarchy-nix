@@ -14,10 +14,18 @@ local function shell_quote(path)
 end
 
 function M.files(dir, module_prefix, options)
+  local probe = io.open(dir, "r")
+  if not probe then
+    return
+  end
+  probe:close()
+
   local exclude = options and options.exclude or {}
-  -- Nix deviation: -xtype f instead of upstream's -type f, because home-manager
-  -- deploys these files as symlinks into the store and -type f skips symlinks.
-  local handle = io.popen("find " .. shell_quote(dir) .. " -maxdepth 1 -xtype f -name '*.lua' -printf '%f\\n' 2>/dev/null | sort")
+  -- Nix deviation: upstream also skips symlinks ([ ! -L ]). Home-manager
+  -- deploys these files as symlinks into the store, so only [ -f ] is kept.
+  local handle = io.popen(
+    "for f in " .. shell_quote(dir) .. "/*.lua; do [ -f \"$f\" ] && printf '%s\\n' \"${f##*/}\"; done 2>/dev/null"
+  )
   if handle then
     for filename in handle:lines() do
       local name = filename:gsub("%.lua$", "")

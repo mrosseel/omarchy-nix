@@ -14,18 +14,19 @@
   layer-shell-qt,
   tesseract,
   wl-clipboard,
+  xdg-utils,
 }:
 # quattro replaced tensaku with omasnap: the screenshot overlay, annotation
 # editor and OCR path behind omarchy-capture-screenshot and omarchy-clipboard-open.
 stdenv.mkDerivation (finalAttrs: {
   pname = "omasnap";
-  version = "1.24.0";
+  version = "1.26.3";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "omasnap";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-ntlb7Nwrg7nuvBsTsbv9Va3TOSyPLqzEimP4tGb5rAE=";
+    hash = "sha256-TIWdeuhUazciLUf2Nd9iEafyarM1cp7MlKHnflq6FUg=";
   };
 
   nativeBuildInputs = [
@@ -51,13 +52,17 @@ stdenv.mkDerivation (finalAttrs: {
         ${wayland-protocols}/share/wayland-protocols/
   '';
 
-  cmakeFlags = [(lib.cmakeBool "BUILD_TESTING" false)];
+  # CMakeLists.txt takes the version from git or from an omasnap-<version>
+  # source directory. The Nix source has neither, so pass it.
+  cmakeFlags = [(lib.cmakeFeature "OMASNAP_VERSION" finalAttrs.version)];
 
   # Text extraction shells out to tesseract and the clipboard write to wl-copy;
-  # neither is a runtime dependency Nix would otherwise retain.
+  # neither is a runtime dependency Nix would otherwise retain. "Open" runs
+  # xdg-open, which the PKGBUILD lists too. It goes after the user's PATH.
   postFixup = ''
     wrapProgram $out/bin/omasnap \
-      --prefix PATH : ${lib.makeBinPath [tesseract wl-clipboard]}
+      --prefix PATH : ${lib.makeBinPath [tesseract wl-clipboard]} \
+      --suffix PATH : ${lib.makeBinPath [xdg-utils]}
   '';
 
   postInstall = ''

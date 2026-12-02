@@ -2,6 +2,8 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  cmake,
+  pkg-config,
   qt6,
   zlib,
   libwebp,
@@ -12,16 +14,20 @@
 # start it from the app launcher (hype.desktop runs `hype open %f`).
 stdenv.mkDerivation (finalAttrs: {
   pname = "hype";
-  version = "0.6.0";
+  version = "0.7.1";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "hype";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-lDrDfo0LqGbWD8X7rejOYf9nKqyNNZh6wMlL9wRRJoU=";
+    # CMakeLists.txt reads the version from a hype-<version> source directory,
+    # as in a release tarball. Name the source so the unpacked tree matches.
+    name = "hype-${finalAttrs.version}";
+    hash = "sha256-LeON8trdFa2xlLkSnBDXkuXs2pL9wKzh/FQFay47+Rw=";
   };
 
-  nativeBuildInputs = [qt6.qmake qt6.wrapQtAppsHook];
+  # bin/build runs cmake and cmake --build. The cmake hook does the same steps.
+  nativeBuildInputs = [cmake pkg-config qt6.wrapQtAppsHook];
   buildInputs = [
     qt6.qtbase
     qt6.qtdeclarative
@@ -33,14 +39,15 @@ stdenv.mkDerivation (finalAttrs: {
     libwebp
   ];
 
-  # The project file has no install target. Install the same files as the
-  # upstream PKGBUILD by hand.
+  # The project has no install target. Install the same files as the
+  # upstream PKGBUILD by hand. The cmake hook builds in build/.
   installPhase = ''
     runHook preInstall
     install -Dm755 hype $out/bin/hype
-    install -Dm644 pkgbuild/hype.svg $out/share/icons/hicolor/scalable/apps/hype.svg
-    install -Dm644 pkgbuild/hype.desktop $out/share/applications/hype.desktop
-    install -Dm644 README.md $out/share/doc/hype/README.md
+    install -Dm644 ../LICENSE $out/share/licenses/hype/LICENSE
+    install -Dm644 ../pkgbuild/hype.svg $out/share/icons/hicolor/scalable/apps/hype.svg
+    install -Dm644 ../pkgbuild/hype.desktop $out/share/applications/hype.desktop
+    install -Dm644 ../README.md $out/share/doc/hype/README.md
     runHook postInstall
   '';
 

@@ -75,9 +75,12 @@
 
   # Install omarchy icon font as a nix package. The Noto CJK fonts are the
   # targets of the CJK rules above (upstream noto-fonts-cjk).
+  # Maple Mono NF CN is the font picker's Simplified Chinese choice (4.6).
+  # nixpkgs ships all 16 styles; Arch keeps the four regular ones.
   home.packages = [
     pkgs.noto-fonts-cjk-sans
     pkgs.noto-fonts-cjk-serif
+    pkgs.maple-mono.NF-CN
     (pkgs.stdenvNoCC.mkDerivation {
       name = "omarchy-font";
       src = ../../config;

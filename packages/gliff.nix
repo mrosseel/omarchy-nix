@@ -23,16 +23,16 @@
 # RemoteSession bar indicator while someone is connected.
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gliff";
-  version = "0.4.1";
+  version = "0.4.3";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "gliff";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-v2EhlYP1hjp9bdoFIKbYyTWdOjx8sjjCAq66s3I5iZA=";
+    hash = "sha256-0QOfYXBi93o56V0pOuYo+isigNNy0MY4e3GYtlvd8rM=";
   };
 
-  cargoHash = "sha256-eM8h3tFay3KVe5dS/4BqCt4vHFFFeF/geuUogQRnB4U=";
+  cargoHash = "sha256-bkdj9F+0KAZ4JdKIgP38WbExXuu/ZVDzn6jjziocP0U=";
 
   # openh264 is built from source with its nasm x86 kernels, as on Arch.
   nativeBuildInputs = [pkg-config nasm wrapGAppsHook4];

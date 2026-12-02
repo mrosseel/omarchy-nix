@@ -206,8 +206,8 @@ in {
       '';
     })
 
-    # HP ZBook Ultra G3a: speakers and microphones, and fingerprint enrollment.
-    # Upstream ships default/alsa/ucm2 and the udev rule in omarchy-settings.
+    # HP ZBook Ultra G3a: speakers, microphones, display and resume.
+    # Upstream ships default/alsa/ucm2 in omarchy-settings.
     # On Nix this is a per-machine opt-in, as for the other laptops here.
     (lib.mkIf hw.hp_zbook_ultra_g3a.enable (let
       # alsa-ucm-conf with the Omarchy machine profile on top. ALSA reads one
@@ -224,10 +224,12 @@ in {
       systemd.user.services.pipewire.environment.ALSA_CONFIG_UCM2 = ucm2Dir;
       systemd.user.services.wireplumber.environment.ALSA_CONFIG_UCM2 = ucm2Dir;
 
-      services.udev.packages = [
-        (pkgs.writeTextDir "lib/udev/rules.d/60-omarchy-hp-zbook-ultra-g3a-usb.rules"
-          (builtins.readFile ../../etc/udev/rules.d/60-omarchy-hp-zbook-ultra-g3a-usb.rules))
-      ];
+      # install/hardware/hp/fix-hp-zbook-ultra-g3a-{display,sleep}.sh, for the
+      # 16 inch model. Memory stutter off stops the horizontal-line glitches
+      # when the GPU saturates memory bandwidth. IOMMU passthrough lets HP's
+      # Opal unlock SMI finish, so a resume takes under a second instead of
+      # about 80. Upstream stopped disabling the internal Bluetooth USB port.
+      boot.kernelParams = ["amdgpu.dcdebugmask=0x2" "iommu.passthrough=1"];
     }))
   ];
 }

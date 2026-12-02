@@ -26,6 +26,9 @@ in {
       ExecStart = "${pkgs.bash}/bin/bash -c 'exec ${owe}/bin/owed --prepare-intro \"$(\"$$OMARCHY_PATH/bin/omarchy-theme-bg-boot-intro\" --resolve-startup 2>/dev/null)\"'";
       Restart = "on-failure";
       RestartSec = 2;
+      # owe 0.2.20's unit: only the daemon gets the stop signal, so its mpv
+      # children are not killed before it can stop them.
+      KillMode = "mixed";
     };
     Install.WantedBy = ["graphical-session.target"];
   };

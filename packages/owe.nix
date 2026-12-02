@@ -26,13 +26,13 @@
 # derivation builds only the owe package.
 stdenv.mkDerivation (finalAttrs: {
   pname = "owe";
-  version = "0.2.13";
+  version = "0.2.20";
 
   src = fetchFromGitHub {
     owner = "omacom";
     repo = "owe";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-VQmoE05xMXLdbXhZaRL/My90o7bszwo8hI0++Jb9a8Q=";
+    hash = "sha256-VtjXZT/aeUrluLREOXaeoYh7JcxOD/YTpiBSSZq7EXk=";
   };
 
   nativeBuildInputs = [

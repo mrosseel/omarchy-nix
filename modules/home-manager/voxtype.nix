@@ -63,6 +63,10 @@ in {
         Type = "simple";
         # Use Vulkan binary for GPU acceleration (better compatibility with RDNA 3.5+)
         ExecStart = "${voxtype}/lib/voxtype/voxtype-vulkan daemon";
+        # voxtype 1.3 runs omarchy-models and omarchy-shell from PATH (on Arch
+        # also from /usr/share/omarchy/bin) for local models and its settings
+        # panel.
+        Environment = ["PATH=%h/.local/share/omarchy/bin:/run/current-system/sw/bin:/etc/profiles/per-user/%u/bin"];
         Restart = "on-failure";
         RestartSec = 5;
       };

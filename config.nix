@@ -83,9 +83,9 @@ lib: {
       description = "Omarchy shell (Quickshell) tweaks";
     };
     browser = lib.mkOption {
-      type = lib.types.enum ["chromium" "brave"];
+      type = lib.types.enum ["chromium" "chrome" "brave"];
       default = "chromium";
-      description = "Browser to use for web browsing";
+      description = "Browser to use for web browsing. Omarchy 4.6 starts new installs on Google Chrome and offers existing Chromium users the switch.";
     };
     terminal = lib.mkOption {
       type = lib.types.enum ["ghostty" "alacritty" "kitty" "foot"];
@@ -467,7 +467,7 @@ lib: {
           hp_zbook_ultra_g3a.enable = lib.mkOption {
             type = lib.types.bool;
             default = false;
-            description = "HP ZBook Ultra G3a: a UCM profile for the TAS2783 speakers and RT712 microphones, and a udev rule that disables the phantom USB port that blocks fingerprint enrollment.";
+            description = "HP ZBook Ultra G3a 16: a UCM profile for the TAS2783 speakers and RT712 microphones, memory stutter off against display glitches, and IOMMU passthrough so resume does not freeze.";
           };
           lenovo_yoga_pro7_bass.enable = lib.mkOption {
             type = lib.types.bool;

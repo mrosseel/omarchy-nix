@@ -34,6 +34,16 @@ pkgs.stdenv.mkDerivation rec {
         # The upstream script, vendored verbatim from
         # default/plymouth/omarchy.script so a sync is a plain overwrite.
         cp $src/omarchy.script theme/omarchy.script
+
+        # The script finds the themed shutdown icon relative to ImageDir, five
+        # levels below / on Arch. NixOS reads the theme from /etc/plymouth/themes
+        # (four levels) or from the store (six), so try those depths too before
+        # the packaged shutdown.png.
+        substituteInPlace theme/omarchy.script \
+          --replace-fail 'shutdown.image = Image("../../../../../var/lib/omarchy/login/shutdown.png");' \
+          'shutdown.image = Image("../../../../../var/lib/omarchy/login/shutdown.png");
+      if (!shutdown.image) shutdown.image = Image("../../../../var/lib/omarchy/login/shutdown.png");
+      if (!shutdown.image) shutdown.image = Image("../../../../../../var/lib/omarchy/login/shutdown.png");'
   '';
 
   installPhase = ''
