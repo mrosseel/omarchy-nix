@@ -27,12 +27,13 @@ v3.8.x state is preserved on `archive/main-pre-v4`.
   - **Services**: `omarchy-browser-prewarm` and `omarchy-clock-resync` user units, `bt-agent` part of the session, the SoundWire wait before WirePlumber, the Shure MV7+ udev rule, the sleep-stats hook for the power panel, the shader cache caps in the uwsm env. `pciutils`, `iw`, `ghostscript`, `nodejs` (also at `/usr/bin/node`), `uv`, `cmake`, `xrandr` and Maple Mono NF CN are in.
   - **HP ZBook Ultra G3a 16**: the USB udev rule is gone, as upstream. The option now adds `amdgpu.dcdebugmask=0x2` and `iommu.passthrough=1`.
   - **China edition.** The new `omarchy.region` option (`global` or `cn`) sets the edition. `cn` writes `/etc/omarchy/region` and the region's `environment.conf`, seeds the mirror files into the home, deploys the region's launchers and starts on Jade Horse. Nix deviation: a China mirror of cache.nixos.org replaces the pacman mirrors, and `omarchy-region-set` tells the user to set the option.
+  - **Install-time hardware fixes** are now options under `omarchy.hardware`, off by default. `intel_ax211_wifi_powersave` turns Wi-Fi power save on for iwlwifi. `mediatek_mt7925_bluetooth` adds the unit that unloads btusb and btmtk at shutdown. `razer` adds the OpenRazer modules, the udev rules and the openrazer group, without the daemon, as upstream. `apple_facetimehd` builds the facetimehd driver from upstream's commit and patch, adds the unfree firmware and calibration files, and guards the three hibernating sleep units. The webcam relay units and the first-run `camera-tuning.sh` step are deployed, and WirePlumber waits for camera access, as upstream. At rc3 only ARM boards have a camera tuning, so the relay does not start on x86.
 
   Deliberately **not** ported in this sync:
   - The initramfs boot splash, kmscon first-boot setup, systemd-boot switch, Secure Boot and passwordless login: all mkinitcpio or bootloader work that NixOS does itself.
   - The fingerprint setup panel: its root helper runs pacman and edits `/etc/pam.d`. The setup runs in a terminal, as before.
   - The <= 8 GiB profile (full-RAM zram, swappiness 100, browser Memory Saver): it depends on RAM found at runtime.
-  - Hardware fixes that detect a device at install time: AX211 Wi-Fi power save, MT7925 Bluetooth shutdown, Razer keyboard lighting, FaceTime HD, the webcam relay tunings, and all ARM boards.
+  - All ARM boards, and the Intel IPU7 MIPI camera (`install/hardware/intel/ipu7-camera.sh`).
   - The Hyprland, aquamarine and quickshell patches in omarchy-pkgs (startup hold, cursor hide at startup, VRR reload, output grace). `default/hypr` checks for each option, so stock builds work. greetd's `text_mode` patch is not applied either.
   - The browser prewarm and handoff fast path matches `/usr/bin/<browser>`, so on NixOS both fall back to a normal launch.
   - Podman for local models, the yt-dlp browser extension, migrations, tests, the installer, the ISO and `docs/`.

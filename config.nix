@@ -436,6 +436,11 @@ lib: {
             default = false;
             description = "Apple Macs with Broadcom Wi-Fi: run the WPA handshake in wpa_supplicant instead of the firmware, which fails against WPA2/WPA3 transition-mode access points and reports the password as wrong (brcmfmac feature_disable=0x82000).";
           };
+          apple_facetimehd.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Intel Macs with the Broadcom FaceTime HD camera (PCI 14e4:1570): the facetimehd driver, its firmware and calibration files from Apple (unfree, downloaded at build time), and a guard that unloads the driver before hibernation.";
+          };
           asus_b9406.enable = lib.mkOption {
             type = lib.types.bool;
             default = false;
@@ -455,6 +460,11 @@ lib: {
             type = lib.types.bool;
             default = false;
             description = "Elgato Cam Link 4K: hide the raw 4:3 capture node and relay it as a fixed 1280x720 16:9 virtual camera through v4l2-relayd + v4l2loopback.";
+          };
+          intel_ax211_wifi_powersave.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Intel Meteor Lake AX211 Wi-Fi 6E (PCI 8086:7e40): turn Wi-Fi power save on for iwlwifi devices. Omarchy turns it off for all other cards. On the AX211 it lets the CPU reach Package C10 and saves about 0.7 W. Do not enable it on a machine that also has an Intel Wi-Fi 7 card.";
           };
           intel_ptl_fred.enable = lib.mkOption {
             type = lib.types.bool;
@@ -493,6 +503,16 @@ lib: {
             type = lib.types.bool;
             default = false;
             description = "HP ZBook Ultra G3a 16: a UCM profile for the TAS2783 speakers and RT712 microphones, memory stutter off against display glitches, and IOMMU passthrough so resume does not freeze.";
+          };
+          mediatek_mt7925_bluetooth.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "MediaTek MT7925 or AMD RZ717 Wi-Fi 7 and Bluetooth cards (PCI 14c3:7925, 14c3:0717): unload btusb and btmtk at shutdown, so Bluetooth comes back after a warm reboot.";
+          };
+          razer.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "Razer laptops: the OpenRazer kernel modules and udev rules, and the main user in the openrazer group, so the keyboard lighting follows the theme.";
           };
           lenovo_yoga_pro7_bass.enable = lib.mkOption {
             type = lib.types.bool;

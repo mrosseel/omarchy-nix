@@ -14,6 +14,33 @@
       -o "appsrc name=appsrc caps=video/x-raw,format=$FORMAT,width=$WIDTH,height=$HEIGHT,framerate=$FRAMERATE ! videoconvert ! v4l2sink name=v4l2sink sync=false device=/dev/$DEVICE" \
       $EXTRA_OPTS
   '';
+
+  # The FaceTime HD driver that upstream's facetimehd-dkms builds: the master
+  # commit with the suspend teardown fix, plus the Omarchy patch for a failed
+  # probe at resume. nixpkgs ships the older 0.7.2 tag.
+  facetimehd = config.boot.kernelPackages.facetimehd.overrideAttrs (old: {
+    name = "facetimehd-0.7.2-unstable-2026-11-20-${config.boot.kernelPackages.kernel.version}";
+    version = "0.7.2-unstable-2026-11-20";
+    src = pkgs.fetchFromGitHub {
+      owner = "patjak";
+      repo = "facetimehd";
+      rev = "4159eef064e4170cbd94fd6c633cbd04bf589c4d";
+      hash = "sha256-btVz62XuFdsIE1AGVZkKVGs/JL1dY4AYWjDNwuZHZig=";
+    };
+    patches =
+      (old.patches or [])
+      ++ [../../packages/facetimehd-patches/0001-Clear-the-PCI-driver-data-when-a-probe-fails-after-s.patch];
+  });
+
+  # The hibernating sleep units run bin/omarchy-system-sleep-facetimehd as
+  # root. Upstream calls it as /usr/bin/omarchy-system-sleep-facetimehd, which
+  # NixOS does not have. The Omarchy bin dir is on PATH for
+  # omarchy-notification-send.
+  facetimehdSleep = pkgs.writeShellScript "omarchy-system-sleep-facetimehd" ''
+    PATH=${lib.makeBinPath [pkgs.coreutils pkgs.gnused pkgs.gawk pkgs.kmod pkgs.util-linux config.systemd.package]}:/run/current-system/sw/bin:${../../bin}:$PATH
+
+    ${builtins.readFile ../../bin/omarchy-system-sleep-facetimehd}
+  '';
 in {
   config = lib.mkMerge [
     # Apple Macs with Broadcom Wi-Fi
@@ -231,5 +258,77 @@ in {
       # about 80. Upstream stopped disabling the internal Bluetooth USB port.
       boot.kernelParams = ["amdgpu.dcdebugmask=0x2" "iommu.passthrough=1"];
     }))
+
+    # Intel Meteor Lake AX211 Wi-Fi 6E (PCI 8086:7e40): power save on.
+    # Mirrors install/hardware/intel/fix-ax211-wifi-powersave.sh. Upstream
+    # matches the AX211 interface names it finds at install time. NixOS writes
+    # the config at build time, before the interface exists, so it uses the
+    # fallback match of the upstream script. Do not enable this option on a
+    # machine that also has an Intel Wi-Fi 7 card (BE200, BE201, BE211).
+    (lib.mkIf hw.intel_ax211_wifi_powersave.enable {
+      # NetworkManager reads the [connection] section last, so this section
+      # overrides the global wifi.powersave = 2 from tuning.nix.
+      networking.networkmanager.settings."connection-intel-ax211-wifi-powersave" = {
+        "match-device" = "driver:iwlwifi";
+        "wifi.powersave" = 3;
+      };
+    })
+
+    # MediaTek MT7925 and AMD RZ717 Wi-Fi 7 and Bluetooth cards (PCI 14c3:7925,
+    # 14c3:0717). Mirrors install/hardware/fix-mt7925-bluetooth.sh and
+    # default/systemd/system/omarchy-mt7925-bluetooth-shutdown.service. The
+    # Bluetooth interface can lock up across a warm reboot. Unloading btusb and
+    # btmtk at shutdown runs btmtk_usb_shutdown(), so the adapter starts
+    # correctly at the next boot.
+    (lib.mkIf hw.mediatek_mt7925_bluetooth.enable {
+      systemd.services.omarchy-mt7925-bluetooth-shutdown = {
+        description = "Unload MediaTek MT7925 Bluetooth before shutdown or reboot";
+        before = ["bluetooth.service"];
+        wantedBy = ["multi-user.target"];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${pkgs.coreutils}/bin/true";
+          ExecStop = "-${pkgs.kmod}/bin/modprobe -r btusb btmtk";
+          TimeoutStopSec = 3;
+        };
+      };
+    })
+
+    # Razer laptops: the keyboard lighting follows the theme.
+    # Mirrors install/hardware/razer.sh, which installs the OpenRazer kernel
+    # modules and udev rules and adds the user to the openrazer group. Upstream
+    # does not run the OpenRazer daemon, so hardware.openrazer is not used.
+    # bin/omarchy-theme-set-keyboard-razer writes the color.
+    (lib.mkIf hw.razer.enable {
+      boot.extraModulePackages = [config.boot.kernelPackages.openrazer];
+      services.udev.packages = [config.boot.kernelPackages.openrazer];
+      users.groups.openrazer.members = [config.omarchy.username];
+    })
+
+    # Broadcom FaceTime HD camera on Intel Macs (PCI 14e4:1570).
+    # Mirrors install/hardware/apple/fix-facetimehd.sh. Upstream builds the
+    # driver with DKMS, and facetimehd-firmware-fetcher downloads the firmware
+    # and the calibration files from Apple on the Mac. On NixOS the nixpkgs
+    # firmware packages download the same files from Apple at build time.
+    # Both are unfree. hardware.facetimehd is not used, because it unloads the
+    # driver at each suspend, and upstream does that only for hibernation.
+    (lib.mkIf hw.apple_facetimehd.enable {
+      boot.extraModulePackages = [facetimehd];
+      hardware.firmware = [pkgs.facetimehd-firmware pkgs.facetimehd-calibration];
+
+      # default/systemd/system/omarchy-facetimehd-hibernate.conf: the driver
+      # hangs the hibernation freeze. Unload it first, and stop the sleep when
+      # an app has the camera open.
+      systemd.services = lib.genAttrs ["systemd-hibernate" "systemd-hybrid-sleep" "systemd-suspend-then-hibernate"] (_: {
+        serviceConfig = {
+          ExecStartPre = ["${facetimehdSleep} pre"];
+          ExecStopPost = ["${facetimehdSleep} post"];
+          # The sleep units allow post 5 s. It waits up to 10 s for the driver
+          # lock and a short time for the camera.
+          TimeoutStopSec = "30s";
+        };
+      });
+    })
   ];
 }

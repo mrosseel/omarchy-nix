@@ -240,6 +240,18 @@ in {
       source = ../../default/camera;
       recursive = true;
     };
+    # The webcam relay units. omarchy-camera-tuning copies them into
+    # ~/.config/systemd/user when a tuning matches the machine. At rc3 only
+    # ARM boards have a tuning, so on x86 the relay does not start.
+    # Nix change: the upstream relay unit runs
+    # /usr/bin/omarchy-hw-wait-camera-access, which NixOS does not have.
+    ".local/share/omarchy/default/systemd/user/omarchy-camera-relay.service".text =
+      builtins.replaceStrings
+      ["/usr/bin/omarchy-hw-wait-camera-access"]
+      ["%h/.local/share/omarchy/bin/omarchy-hw-wait-camera-access"]
+      (builtins.readFile ../../default/systemd/user/omarchy-camera-relay.service);
+    ".local/share/omarchy/default/systemd/user/omarchy-camera-guard.service".source =
+      ../../default/systemd/user/omarchy-camera-guard.service;
     # Agent skills. omarchy-agent-crash reads diagnose-crash/SKILL.md from here,
     # and the omarchy skill is linked into every agent's skills dir below.
     # omarchy-refresh-herdr-app copies these keys into ~/.config/herdr-app.

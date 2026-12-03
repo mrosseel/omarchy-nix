@@ -172,10 +172,14 @@ in {
           (builtins.readFile ../../default/udev/shure-mv7plus.rules))
       ];
 
+      # default/systemd/user/wireplumber.service.d/10-omarchy-camera-access.conf:
+      # WirePlumber waits at login until the session can open the camera media
+      # devices, so libcamera finds the cameras. Only Snapdragon laptops wait.
       # default/systemd/user/wireplumber.service.d/20-omarchy-soundwire.conf:
       # WirePlumber waits at login until SoundWire audio peripherals have
       # enumerated, or it picks a profile without the speakers.
       systemd.user.services.wireplumber.serviceConfig.ExecStartPre = [
+        "-%h/.local/share/omarchy/bin/omarchy-hw-wait-camera-access"
         "-%h/.local/share/omarchy/bin/omarchy-hw-wait-soundwire"
       ];
 
