@@ -1,7 +1,3 @@
-# Omarchy-Nix: upstream also offers "Update System" once the network is up.
-# That runs omarchy-update, which uses pacman. On Nix the system is updated by
-# a rebuild of the flake, so the update prompt is left out.
-
 notify_wifi() {
   omarchy-notification-send -u critical -g 󰖩 "$(omarchy-i18n firstRun.wifiTitle)" "$(omarchy-i18n firstRun.wifiBody)" \
     --exec omarchy-shell shell toggle omarchy.network
@@ -18,7 +14,21 @@ announce_network() {
   # a laptop with nothing to connect to gets prompted immediately.
   if ! nm-online -q -x -t 30; then
     notify_wifi
+    # Nothing to install until a link lands, so hold those prompts
+    # for however long that takes. nm-online has no "forever", so wait out its
+    # timeout as often as needed, backing off if it returns immediately (e.g.
+    # when NetworkManager is stopped).
+    local started=$SECONDS
+    until nm-online -q -t 86400; do
+      (( SECONDS - started < 5 )) && sleep 5
+      started=$SECONDS
+    done
   fi
+
+  # Both setups install packages, so they wait for the link. Each invites only
+  # once, and only when there is something to set up.
+  bash "$OMARCHY_PATH/install/user/first-run/setup-agent.hook"
+  bash "$OMARCHY_PATH/install/user/first-run/setup-fingerprint.hook"
 }
 
 # Detached, so a slow or absent connection never holds up the rest of first run.
