@@ -153,8 +153,20 @@ write_esp_credentials() {
 
 failed=0
 
-# Nix deviation: there is no boot splash in the initramfs, so no copy goes to
-# the ESP. The login screen and the shutdown icon still take the colors.
+# Nix deviation: there is no omarchy-boot-backend. modules/nixos/login.nix sets
+# NIX_ESP to boot.loader.efi.efiSysMountPoint in the store copy when the boot
+# splash is Omarchy's own (omarchy.seamless_boot.splash = "omarchy"). With
+# Plymouth it stays empty, and no copy goes to the ESP.
+NIX_ESP=""
+if [[ -n $NIX_ESP ]]; then
+  if [[ $(stat -f -c %T "$NIX_ESP" 2>/dev/null) == "msdos" ]] &&
+    mkdir -p "$NIX_ESP/${CREDENTIAL%/*}" && publish "$NIX_ESP/$CREDENTIAL"; then
+    :
+  else
+    echo "omarchy-theme-set-splash-colors: cannot write $NIX_ESP/$CREDENTIAL" >&2
+    failed=1
+  fi
+fi
 
 install -d -m 0755 -o root -g root "$SYSTEM_DIR"
 if ! publish_shutdown_icon "$3" "$SYSTEM_DIR/shutdown.png"; then

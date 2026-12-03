@@ -1,0 +1,48 @@
+#!/usr/bin/ash
+# Nix deviation: the command that agent gives the splash for one question from
+# systemd's password agents. The splash runs it through answer, with the
+# password on stdin. It sends the password to the question's socket. Then it
+# waits for the process that asked. Its exit status tells the splash whether
+# the passphrase opened the disk, as the status of cryptsetup does upstream.
+
+ask=$1
+
+# plymouth runs the command on the console when the splash is gone. Then there
+# is no password on stdin, and systemd's console agent asks (see agent).
+[ -p /dev/stdin ] || exit 0
+[ -r "$ask" ] || exit 1
+
+socket=$(sed -n 's/^Socket=//p' "$ask")
+pid=$(sed -n 's/^PID=//p' "$ask")
+[ -n "$socket" ] || exit 1
+unit=""
+if [ -n "$pid" ]; then
+  unit=$(sed -n 's|^0::.*/||p' "/proc/$pid/cgroup" 2>/dev/null)
+fi
+
+@replyPassword@ 1 "$socket" || exit 1
+[ -n "$pid" ] || exit 0
+
+# A wrong passphrase: the same process asks again, in a new file.
+while kill -0 "$pid" 2>/dev/null; do
+  for other in /run/systemd/ask-password/ask.*; do
+    [ "$other" != "$ask" ] && grep -qx "PID=$pid" "$other" 2>/dev/null && exit 1
+  done
+  if [ -n "$unit" ] && [ "$(systemctl show -P ActiveState "$unit" 2>/dev/null)" = active ]; then
+    exit 0
+  fi
+  sleep 0.1
+done
+
+# The process that asked has ended. The state of its unit tells how.
+[ -n "$unit" ] || exit 0
+i=0
+while [ "$i" -lt 20 ]; do
+  case $(systemctl show -P ActiveState "$unit" 2>/dev/null) in
+    active | inactive) exit 0 ;;
+    failed) exit 1 ;;
+  esac
+  sleep 0.1
+  i=$((i + 1))
+done
+exit 1

@@ -9,42 +9,18 @@ inputs: {
   hyprlandPkg = patched.hyprland;
   quickshellPkg = patched.quickshell;
 
+  # The boot splash reads its colors from the ESP (boot-splash.nix).
+  bootSplash = cfg.seamless_boot.enable && cfg.seamless_boot.splash == "omarchy";
+
   loginUser =
     if cfg.seamless_boot.username != null
     then cfg.seamless_boot.username
     else cfg.username;
 
-  # default/splash/layouts reads XKBLAYOUT and XKBVARIANT from vconsole.conf.
-  # Nix deviation: NixOS keeps the keyboard in services.xserver.xkb, and its
-  # /etc/vconsole.conf names only the console keymap, so the greeter reads the
-  # same two keys from this file instead.
-  xkb = config.services.xserver.xkb;
-  vconsole = pkgs.writeText "omarchy-greeter-vconsole.conf" ''
-    XKBLAYOUT=${xkb.layout}
-    XKBVARIANT=${xkb.variant}
-    XKBOPTIONS=${xkb.options}
-  '';
-
   # The login screen's half of default/splash: the greeter, its Hyprland
-  # config, the Quickshell UI and the session it starts. The vendored files
-  # stay upstream copies. This build points their /usr paths into the store.
-  # The boot splash half (the initramfs hooks, sway and the shutdown handoff)
-  # needs mkinitcpio and is not used here.
-  splash = pkgs.runCommand "omarchy-splash" {} ''
-    cp -r --no-preserve=mode ${../../default/splash} $out
-    chmod +x $out/greeter $out/layouts $out/login-session
-    patchShebangs $out/greeter $out/layouts $out/login-session
-    substituteInPlace $out/greeter \
-      --replace-fail /usr/share/omarchy/default/splash $out \
-      --replace-fail /etc/vconsole.conf ${vconsole} \
-      --replace-fail "Hyprland --config" "${hyprlandPkg}/bin/Hyprland --config"
-    substituteInPlace $out/greeter.lua \
-      --replace-fail "quickshell --path /usr/share/omarchy/default/splash" "${quickshellPkg}/bin/quickshell --path $out"
-    substituteInPlace $out/ui/greeter.qml \
-      --replace-fail /usr/share/omarchy/default/splash $out
-    substituteInPlace $out/ui/Splash.qml \
-      --replace-fail /usr/share/fonts/noto/NotoSansMono-Regular.ttf ${pkgs.noto-fonts}/share/fonts/noto/NotoSansMono.ttf
-  '';
+  # config, the Quickshell UI and the session it starts. boot-splash.nix uses
+  # the same store copy for the boot splash half.
+  splash = import ./splash-files.nix {inherit config pkgs hyprlandPkg quickshellPkg;};
 
   # greetd starts its commands with a bare system PATH. The greeter needs
   # Hyprland's hyprctl, and the session needs uwsm and systemd-cat.
@@ -65,6 +41,10 @@ inputs: {
     cp ${../../bin/omarchy-theme-set-splash-colors} $out/bin/omarchy-theme-set-splash-colors
     cp ${../../bin/omarchy-theme-set-splash-icon} $out/bin/omarchy-theme-set-splash-icon
     chmod +x $out/bin/*
+    ${lib.optionalString bootSplash ''
+      substituteInPlace $out/bin/omarchy-theme-set-splash-colors \
+        --replace-fail 'NIX_ESP=""' 'NIX_ESP=${config.boot.loader.efi.efiSysMountPoint}'
+    ''}
   '';
   hexArg = "[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]";
 in {

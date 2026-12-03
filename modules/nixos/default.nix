@@ -11,6 +11,7 @@ in {
     (import ./hyprland.nix inputs)
     (import ./system.nix inputs)
     (import ./login.nix inputs)
+    (import ./boot-splash.nix inputs)
     (import ./1password.nix)
     (import ./containers.nix)
     ./fido2.nix

@@ -1,0 +1,55 @@
+#!/usr/bin/ash
+# Nix port of run_hook in etc/initcpio/hooks/omarchy-splash. A systemd initrd
+# has no run hooks, so omarchy-splash.service runs this before it starts the
+# session (launch). The unit checks the kernel command line first: splash, and
+# not plymouth.enable=0.
+
+run=/run/omarchy-splash
+
+# Nix: modules/nixos/boot-splash.nix puts the ESP's device and file system type
+# here.
+esp_device=@espDevice@
+esp_type=@espType@
+
+# Nix deviation: NixOS boots the kernel and the initrd from systemd-boot
+# without systemd-stub, so nothing hands the initrd the ESP's credentials.
+# This reads the same file from the ESP itself, on a read-only mount. It waits
+# 2 seconds at most for the device.
+read_esp_colors() {
+  local i=0
+  [ -n "$esp_device" ] || return 0
+  while [ ! -e "$esp_device" ] && [ "$i" -lt 20 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  [ -e "$esp_device" ] || return 0
+  mkdir -p "$run/esp"
+  if mount -t "$esp_type" -o ro,nosuid,nodev,noexec "$esp_device" "$run/esp"; then
+    if [ -r "$run/esp/loader/credentials/omarchy-splash.cred" ]; then
+      head -c 4096 "$run/esp/loader/credentials/omarchy-splash.cred" >"$run/colors"
+    fi
+    umount "$run/esp"
+  fi
+  rmdir "$run/esp"
+}
+
+# The plymouth package stays installed for the shutdown splash, but its boot
+# splash would start again in the real root after the switch. Mask that for
+# this boot: /run moves into the real root.
+mkdir -p /run/systemd/system
+ln -sf /dev/null /run/systemd/system/plymouth-start.service
+
+mkdir -m 0700 -p "$run"
+# The theme's colors, which systemd-stub hands over from the ESP's
+# loader/credentials/. The splash ignores anything in it but colors.
+if [ -r /.extra/global_credentials/omarchy-splash.cred ]; then
+  head -c 4096 /.extra/global_credentials/omarchy-splash.cred >"$run/colors"
+else
+  read_esp_colors
+fi
+
+# Nix deviation: systemd-cryptsetup asks for a passphrase through systemd's
+# password agents, not through a plymouth client. While this file exists,
+# systemd's console agent stays away and the splash's agent (agent) answers,
+# as /run/plymouth/pid does for Plymouth.
+touch "$run/agent"

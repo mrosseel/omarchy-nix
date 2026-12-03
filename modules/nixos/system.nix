@@ -34,9 +34,10 @@ in {
 
   # Seamless boot and login experience
   boot = lib.mkIf cfg.seamless_boot.enable {
-    # Plymouth boot splash
+    # Plymouth boot splash. With seamless_boot.splash = "omarchy" the boot
+    # splash is Omarchy's own (boot-splash.nix) and Plymouth is off at boot.
     plymouth = {
-      enable = true;
+      enable = cfg.seamless_boot.splash == "plymouth";
       theme = cfg.seamless_boot.plymouth_theme;
       themePackages = packages.plymouthThemes;
     };

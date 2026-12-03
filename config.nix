@@ -247,6 +247,19 @@ lib: {
             default = "omarchy";
             description = "Plymouth theme to use for boot splash";
           };
+          splash = lib.mkOption {
+            type = lib.types.enum ["plymouth" "omarchy"];
+            default = "plymouth";
+            description = ''
+              The boot splash and the disk unlock prompt. "plymouth" uses
+              Plymouth with plymouth_theme. "omarchy" uses the Omarchy 4.6
+              splash: sway and Quickshell in the systemd initrd draw the logo,
+              the unlock prompt and the progress bar, and the splash stays up
+              until the login screen or the desktop. With "omarchy", Plymouth
+              does not run at boot. It draws only the shutdown screen, as in
+              Omarchy.
+            '';
+          };
           silent_boot = lib.mkOption {
             type = lib.types.bool;
             default = true;

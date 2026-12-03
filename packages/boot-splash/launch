@@ -1,0 +1,9 @@
+#!/usr/bin/ash
+# Nix port of the end of run_hook in etc/initcpio/hooks/omarchy-splash. The
+# session is the main process of omarchy-splash.service, and its pid goes
+# where plymouth and stop look for it.
+
+run=/run/omarchy-splash
+
+echo $$ >"$run/session.pid"
+exec /usr/lib/omarchy-splash/session </dev/null >"$run/session.log" 2>&1

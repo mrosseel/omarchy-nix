@@ -1,0 +1,38 @@
+#!/usr/bin/ash
+# Nix deviation: in a systemd initrd, systemd-cryptsetup asks for a passphrase
+# through systemd's password agents. Upstream's encrypt hook asks through the
+# plymouth client instead. This agent gives each question to the splash
+# through the plymouth stand-in (plymouth ask-for-password --command=...), as
+# the encrypt hook does. reply sends the password back to systemd.
+# omarchy-splash-agent.service runs it while the splash is up.
+
+run=/run/omarchy-splash
+asks=/run/systemd/ask-password
+seen=" "
+
+# systemd starts this agent as soon as it forks the splash's session. Give
+# launch 5 seconds to write the session's pid, which plymouth --ping reads.
+i=0
+while [ ! -e "$run/session.pid" ] && [ "$i" -lt 50 ]; do
+  sleep 0.1
+  i=$((i + 1))
+done
+
+# One question at a time, and each question once. After a wrong passphrase,
+# systemd-cryptsetup asks again in a new file.
+while plymouth --ping; do
+  for ask in "$asks"/ask.*; do
+    [ -e "$ask" ] || continue
+    case $seen in
+      *" ${ask##*/} "*) continue ;;
+    esac
+    seen="$seen${ask##*/} "
+    plymouth ask-for-password --number-of-tries=1 --command="/usr/lib/omarchy-splash/reply $ask"
+  done
+  sleep 0.2
+done
+
+# The splash is gone: Escape, or it did not start. Ask on the console, as
+# systemd's console agent does when there is no splash.
+rm -f "$run/agent"
+exec systemd-tty-ask-password-agent --watch --console

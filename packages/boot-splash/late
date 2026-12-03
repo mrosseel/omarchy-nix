@@ -1,0 +1,57 @@
+#!/usr/bin/ash
+# Nix port of run_latehook in etc/initcpio/hooks/omarchy-splash.
+# omarchy-splash-late.service runs it after the real root is mounted, before
+# switch_root.
+#
+# As Plymouth does, the splash stays up while the real root boots, its progress
+# bar running, rather than leave the screen black until the login screen.
+# omarchy-splash-stop.service takes it down in the real root, just before the
+# login screen, a console login or an emergency shell, with the copy of `stop`
+# the real root has: the initrd's own is gone by then.
+
+run=/run/omarchy-splash
+
+# Whether crypttab $1 names a volume the real root unlocks at boot with a
+# passphrase typed on the console: one without a key file ("-", "none" or no
+# third field) and without noauto.
+asks_passphrase() {
+  awk '!/^[[:space:]]*(#|$)/ && ($3 == "" || $3 == "-" || $3 == "none") && ("," $4 ",") !~ /,noauto,/ { found = 1; exit }
+    END { exit !found }' "$1" 2>/dev/null
+}
+
+# A volume asks_passphrase finds asks on the console while the real root
+# boots, which the splash would cover.
+#
+# Nix deviation: /sysroot/etc/crypttab is a link into the store, which the
+# initrd cannot follow before switch_root. The build puts a copy of the
+# system's crypttab in the image instead.
+session=$(cat "$run/session.pid" 2>/dev/null)
+if [ -z "$session" ] || ! kill -0 "$session" 2>/dev/null || asks_passphrase /usr/lib/omarchy-splash/crypttab; then
+  /usr/lib/omarchy-splash/stop
+  exit 0
+fi
+
+# switch_root deletes the initrd and moves /dev and /sys away, so a splash
+# that has not finished starting cannot finish afterwards. Wait for one that
+# has already picked a display. One still waiting for a native GPU (or that
+# died before coming up) is taken down instead of stalling the boot.
+if [ ! -e "$run/ready" ] && [ -e "$run/starting" ]; then
+  i=0
+  while [ ! -e "$run/ready" ] && kill -0 "$session" 2>/dev/null && [ "$i" -lt 50 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+fi
+if [ ! -e "$run/ready" ] || ! kill -0 "$session" 2>/dev/null; then
+  /usr/lib/omarchy-splash/stop
+  exit 0
+fi
+
+# The real root keeps the /dev/shm the session mounted as its own.
+rm -f "$run/shm"
+
+# Nix deviation: the real root's units for the splash are part of the NixOS
+# system (modules/nixos/boot-splash.nix), and do not come from /run. This file
+# tells omarchy-splash-stop.service and omarchy-splash-hold.service that the
+# splash stays up into the real root.
+touch "$run/handoff"
