@@ -35,10 +35,10 @@ v3.8.x state is preserved on `archive/main-pre-v4`.
   - **Podman** for local models (`virtualisation.podman`), and the NVIDIA container toolkit with its CDI spec on NVIDIA machines. `omarchy-models` skips its package install on NixOS.
   - **First-run** steps re-vendored: `gtk-window-buttons.sh` was missing, so first-run failed at every login.
   - **Fixes for current nixpkgs** in the NVIDIA and FIDO2 modules (`hardware.graphics`, `nvtopPackages.nvidia`, `pam_u2f`). Both options failed to evaluate before.
+  - **omarchy-pkgs patches** (`packages/patched.nix`): the 8 Hyprland 0.57.2 patches (startup hold, cursor hide at startup, VRR reload, output grace and others), the 6 aquamarine patches, the 2 Quickshell patches and greetd's `text_mode` patch, with `terminal.text_mode = false` as upstream. Hyprland links the patched aquamarine, and the session and the greeter use the same builds. Quickshell is pinned to omarchy-pkgs' commit `2b4501a`. Patched Hyprland and aquamarine are not in hyprland.cachix, so they build locally.
   Deliberately **not** ported in this sync:
   - The initramfs boot splash, kmscon first-boot setup, systemd-boot switch, Secure Boot and passwordless login: all mkinitcpio or bootloader work that NixOS does itself.
   - All ARM boards, and the Intel IPU7 MIPI camera (`install/hardware/intel/ipu7-camera.sh`).
-  - The Hyprland, aquamarine and quickshell patches in omarchy-pkgs (startup hold, cursor hide at startup, VRR reload, output grace). `default/hypr` checks for each option, so stock builds work. greetd's `text_mode` patch is not applied either.
   - Migrations, tests, the installer, the ISO and `docs/`.
 
 - **Previous baseline**: `quattro` @ **`255acd9b`**, synced November 10 2026 (69 commits from `5f2fb785`). Switched on nixtop. Ported:

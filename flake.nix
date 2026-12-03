@@ -14,9 +14,10 @@
     };
     # Omarchy 4 (quattro) uses packaged quickshell. 0.3.1 kills synchronously,
     # but it does not compile against the Qt 6.12 in current nixpkgs, and 0.3.2
-    # does. nixpkgs still lags (0.3.0), so pin the release tag.
+    # does. nixpkgs still lags (0.3.0). Pin the commit omarchy-pkgs builds
+    # (pkgbuilds/quickshell, 0.3.2.r7), seven fixes past the release tag.
     quickshell = {
-      url = "github:quickshell-mirror/quickshell/v0.3.2";
+      url = "github:quickshell-mirror/quickshell/2b4501a282689792b62e94f3fb30d8f512324fe6";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # Hex dictation, built from source with the vendor's own nix/package.nix.
