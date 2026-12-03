@@ -27,9 +27,16 @@ for data_dir in "${data_dirs[@]}"; do
   break
 done
 
+# Nix deviation: NixOS has no /usr/bin. The browser is in the system or user
+# profile, and that file is the browser's own wrapper, as /usr/bin is on Arch.
+browser_path=$(type -P "$browser")
+case $browser_path in
+/run/current-system/sw/bin/* | /etc/profiles/per-user/*/bin/* | "$HOME"/.nix-profile/bin/*) browser_path=/usr/bin/${browser_path##*/} ;;
+esac
+
 # Only a Chromium-based browser stays up this way, and only the browser itself:
 # a wrapper in its place may pick a profile the launchers would never reach.
-case $(type -P "$browser") in
+case $browser_path in
 /usr/bin/chromium | /usr/bin/google-chrome-stable | /usr/bin/brave | /usr/bin/brave-origin | /usr/bin/microsoft-edge-stable) ;;
 *) exit 0 ;;
 esac

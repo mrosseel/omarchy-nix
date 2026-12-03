@@ -45,6 +45,11 @@ inputs: {
   #   pixmaps in share/pixmaps of each XDG data dir, so scan those too. Without
   #   this, apps such as VS Code show no icon in the launcher.
   patchUsrPaths = ''
+    # The fingerprint helper and its polkit action are in the system profile
+    # (modules/nixos/fido2.nix), not /usr.
+    substituteInPlace $out/plugins/panels/fingerprint/Enrollment.qml \
+      --replace-fail '"/usr/bin/" + helper' '"/run/current-system/sw/bin/" + helper' \
+      --replace-fail '/usr/share/polkit-1/actions/' '/run/current-system/sw/share/polkit-1/actions/'
     substituteInPlace $out/plugins/panels/elsewhen/Panel.qml \
       --replace-fail '/usr/share/zoneinfo/zone1970.tab' '/etc/zoneinfo/zone1970.tab'
     substituteInPlace $out/services/AppLibrary.qml \

@@ -22,6 +22,21 @@
       args = ["quiet" "${lidClosed}"];
     };
   };
+
+  # The fingerprint panel's root helper and its polkit action
+  # (default/polkit/org.omarchy.setup-security-fingerprint-enroll.policy).
+  # pkexec clears PATH, so the helper runs commands from the system profile:
+  # the commands it needs are installed with it.
+  enrollHelper = pkgs.runCommand "omarchy-setup-security-fingerprint-enroll" {} ''
+    mkdir -p $out/bin $out/share/polkit-1/actions
+    for script in omarchy-setup-security-fingerprint-enroll omarchy-hw-fingerprint omarchy-cmd-present; do
+      install -m 755 ${../../bin}/$script $out/bin/$script
+    done
+    patchShebangs $out/bin
+    sed "s|/usr/bin/omarchy-setup-security-fingerprint-enroll|/run/current-system/sw/bin/omarchy-setup-security-fingerprint-enroll|" \
+      ${../../default/polkit/org.omarchy.setup-security-fingerprint-enroll.policy} \
+      > $out/share/polkit-1/actions/org.omarchy.setup-security-fingerprint-enroll.policy
+  '';
 in {
   config = lib.mkIf (cfg ? fido2_auth && cfg.fido2_auth.enable) {
     # Enable FIDO2/WebAuthn support
@@ -34,12 +49,14 @@ in {
     };
 
     # Required packages for FIDO2 support
-    environment.systemPackages = with pkgs; [
-      libfido2
-      pamu2fcfg # Tool for mapping FIDO2 devices
-      yubikey-manager
-      yubikey-personalization
-    ];
+    environment.systemPackages = with pkgs;
+      [
+        libfido2
+        pam_u2f # pamu2fcfg maps FIDO2 devices
+        yubikey-manager
+        yubikey-personalization
+      ]
+      ++ lib.optional cfg.fido2_auth.fingerprint_support enrollHelper;
 
     # udev rules for FIDO2 devices
     services.udev.packages = with pkgs; [

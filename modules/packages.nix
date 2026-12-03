@@ -28,6 +28,14 @@
   omarchy-app-icons = pkgs.callPackage ../packages/omarchy-app-icons.nix {};
   fantasi = pkgs.callPackage ../packages/fantasi.nix {};
   flowtunes = pkgs.callPackage ../packages/flowtunes.nix {};
+  # The browser reads Omarchy's flags file, as on Arch (packages/browser-with-flags.nix).
+  withFlags = package: exes: flagsFile: pkgs.callPackage ../packages/browser-with-flags.nix {inherit package exes flagsFile;};
+  browser =
+    if cfg.browser == "brave"
+    then withFlags pkgs.brave ["brave"] "brave-flags.conf"
+    else if cfg.browser == "chrome"
+    then withFlags pkgs.google-chrome ["google-chrome" "google-chrome-stable"] "chrome-flags.conf"
+    else withFlags pkgs.chromium ["chromium"] "chromium-flags.conf";
   cards = pkgs.callPackage ../packages/cards.nix {};
   checkmate = pkgs.callPackage ../packages/checkmate.nix {};
   pi-coding-agent = pkgs.callPackage ../packages/pi-coding-agent.nix {};
@@ -127,6 +135,7 @@ in {
       eza
       fd
       jq
+      yt-dlp # the yt-dlp browser extension downloads with it
       # The clipboard watcher's capture.sh decodes mixed UTF-16 clipboard text
       # with perl (Encode + JSON::PP, both core). Arch always has perl; here it
       # has to be asked for, or every clipboard entry is dropped.
@@ -168,13 +177,7 @@ in {
       omarchy-local-ai
 
       # GUIs
-      (
-        if cfg.browser == "brave"
-        then brave
-        else if cfg.browser == "chrome"
-        then google-chrome
-        else chromium
-      )
+      browser
       obsidian
       vlc
       folio # Files: 4.6 replaced Nautilus with Folio

@@ -9,12 +9,9 @@ in {
   virtualisation.containers.enable = true;
   virtualisation = {
     docker.enable = true;
-    # podman = {
-    #   enable = true;
-    #   dockerCompat = true;
-    #   dockerSocket.enable = true;
-    #   defaultNetwork.settings.dns_enabled = true;
-    # };
+    # Upstream base packages podman and crun: omarchy-local-ai runs the local
+    # models in rootless Podman. NixOS runs Podman containers with crun.
+    podman.enable = true;
   };
 
   # The docker group is root-equivalent, so upstream leaves the user out of it

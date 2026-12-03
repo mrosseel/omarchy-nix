@@ -10,9 +10,16 @@
 # launch one instead.
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
 
+# Nix deviation: NixOS has no /usr/bin. The browser is in the system or user
+# profile, and that file is the browser's own wrapper, as /usr/bin is on Arch.
+browser_path=$(type -P "$1")
+case $browser_path in
+/run/current-system/sw/bin/* | /etc/profiles/per-user/*/bin/* | "$HOME"/.nix-profile/bin/*) browser_path=/usr/bin/${browser_path##*/} ;;
+esac
+
 # Only the browsers themselves: a wrapper in their place may pick a profile or
 # add flags of its own, which only running it can honour.
-case $(type -P "$1") in
+case $browser_path in
 /usr/bin/chromium) profile=chromium flags=chromium-flags.conf ;;
 /usr/bin/google-chrome-stable) profile=google-chrome flags=chrome-flags.conf ;;
 /usr/bin/brave) profile=BraveSoftware/Brave-Browser flags=brave-flags.conf ;;

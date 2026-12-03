@@ -31,11 +31,14 @@ in {
       package = config.boot.kernelPackages.nvidiaPackages.stable;
     };
 
-    # OpenGL configuration for NVIDIA
-    hardware.opengl = {
+    # install/hardware/nvidia.sh: local models run in Podman, which reaches the
+    # GPU through the CDI spec the container toolkit writes at every boot.
+    hardware.nvidia-container-toolkit.enable = true;
+
+    # Graphics configuration for NVIDIA
+    hardware.graphics = {
       enable = true;
-      driSupport = true;
-      driSupport32Bit = true; # For 32-bit applications
+      enable32Bit = true; # For 32-bit applications
 
       extraPackages = with pkgs; [
         nvidia-vaapi-driver # VA-API support for video acceleration
@@ -59,7 +62,7 @@ in {
 
     # Additional packages for NVIDIA
     environment.systemPackages = with pkgs; [
-      nvtop # NVIDIA GPU monitor (like htop for GPU)
+      nvtopPackages.nvidia # NVIDIA GPU monitor (like htop for GPU)
     ];
   };
 }

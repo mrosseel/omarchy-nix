@@ -378,6 +378,16 @@ lib: {
         default backend.
       '';
     };
+    low_memory.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Tune memory for a machine with 8 GiB of RAM or less: zram as large as
+        RAM with zstd, vm.swappiness 100, and Memory Saver forced on in
+        Chromium, Chrome and Brave. Upstream install/hardware/low-memory.sh
+        turns this on at install time when MemTotal is 9 GiB or less.
+      '';
+    };
     kernel = lib.mkOption {
       type = lib.types.enum ["default" "zen" "omarchy"];
       default = "default";

@@ -67,7 +67,7 @@ in {
   xdg.portal = {
     enable = true;
     # Folio is the Files portal (FileChooser, below).
-    extraPortals = [pkgs.xdg-desktop-portal-gtk pkgs.xdg-desktop-portal-gnome (pkgs.callPackage ../../packages/folio.nix {})];
+    extraPortals = [pkgs.xdg-desktop-portal-gtk (pkgs.callPackage ../../packages/folio.nix {})];
     config.common.default = "*";
     config.hyprland.default = ["hyprland" "gtk"];
     # Upstream config/xdg-desktop-portal/hyprland-portals.conf. The gnome-keyring
@@ -75,11 +75,9 @@ in {
     config.hyprland."org.freedesktop.impl.portal.Secret" = ["gnome-keyring"];
   };
 
-  # Omarchy 4.6: other apps' Open and Save dialogs are Files (Folio's portal).
-  # Deviation from Omarchy: the fallback is the GNOME portal (GTK4), not the
-  # GTK portal (GTK3). The GTK3 chooser is local-only by default and the GTK
-  # portal never turns that off, so it shows no network hosts.
-  xdg.portal.config.hyprland."org.freedesktop.impl.portal.FileChooser" = ["folio" "gnome"];
+  # Omarchy 4.6: other apps' Open and Save dialogs are Files (Folio's portal),
+  # with the GTK portal as the fallback.
+  xdg.portal.config.hyprland."org.freedesktop.impl.portal.FileChooser" = ["folio" "gtk"];
   # Folio also answers org.freedesktop.FileManager1 ("Show in folder").
   services.dbus.packages = [(pkgs.callPackage ../../packages/folio.nix {})];
 

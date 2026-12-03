@@ -6,15 +6,24 @@
 
 set -e
 
+# On the desktop the setup is the full-screen fingerprint panel, which does
+# all of this in the background behind one authorization prompt. --terminal,
+# or a session whose shell doesn't answer (SSH, a console), runs it right here.
+# The menu and the first-run invitation start this with no terminal, so with
+# the panel unavailable (its plugin disabled, say) it opens one for itself.
+if [[ ${1:-} != "--terminal" ]]; then
+  if [[ $(omarchy-shell shell summon omarchy.fingerprint 2>/dev/null) == "ok" ]]; then
+    exit 0
+  elif [[ ! -t 0 ]]; then
+    exec omarchy-launch-floating-terminal-with-presentation "omarchy-setup-security-fingerprint --terminal"
+  fi
+fi
+
 # Nix deviation: enrolment-only. Packages and PAM (incl. the clamshell gate)
 # are declarative via omarchy.fido2_auth.fingerprint_support in fido2.nix;
 # sed-editing /etc/pam.d here would be overwritten on rebuild. The platform
 # enable-fingerprint hook (omarchy-lifecycle-dispatch) is Arch-only and is left
 # out.
-#
-# Nix deviation: upstream hands the desktop case to the full-screen
-# fingerprint panel, whose root helper installs packages with pacman and edits
-# /etc/pam.d. Neither applies here, so the setup always runs in this script.
 
 # A property of fprintd's default reader, such as its name or scan-type ("press"
 # for a sensor that takes separate touches, "swipe" for one that reads a moving

@@ -3,7 +3,9 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  lowMemory = config.omarchy.low_memory.enable;
+in {
   # Memory / swap tuning ported from quattro's etc/ drop-ins:
   #   default/systemd/zram-generator.conf.d/90-omarchy.conf
   #   etc/tmpfiles.d/omarchy-zswap.conf
@@ -18,11 +20,27 @@
   # cuts swap latency over zstd. Priority sits above the disk swapfile.
   # discard=pages frees swapped pages at runtime without the boot-time scan of
   # the default discard=once.
+  #
+  # install/hardware/low-memory.sh: on 8 GiB or less, half of RAM leaves too
+  # little swap before oomd's 90% swap limit. There, zram is as large as RAM
+  # with zstd (about 3:1 on browser pages) and no cap.
   zramSwap = {
     enable = lib.mkDefault true;
-    algorithm = lib.mkDefault "lzo-rle";
-    memoryPercent = lib.mkDefault 50;
-    memoryMax = lib.mkDefault (8 * 1024 * 1024 * 1024);
+    algorithm = lib.mkDefault (
+      if lowMemory
+      then "zstd"
+      else "lzo-rle"
+    );
+    memoryPercent = lib.mkDefault (
+      if lowMemory
+      then 100
+      else 50
+    );
+    memoryMax = lib.mkDefault (
+      if lowMemory
+      then null
+      else 8 * 1024 * 1024 * 1024
+    );
     priority = lib.mkDefault 100;
   };
   services.zram-generator.settings.zram0.options = lib.mkIf config.zramSwap.enable (lib.mkDefault "discard=pages");
@@ -44,8 +62,14 @@
 
     # Prefer reclaiming clean page cache (local AI model weights, build
     # artifacts) to swapping out live desktop pages. 1, not 0, still swaps to
-    # zram once physical RAM is full.
-    "vm.swappiness" = lib.mkDefault 1;
+    # zram once physical RAM is full. On 8 GiB or less, 100 compresses cold
+    # app.slice pages into zram, where session.slice stays in RAM
+    # (install/hardware/low-memory.sh).
+    "vm.swappiness" = lib.mkDefault (
+      if lowMemory
+      then 100
+      else 1
+    );
     "vm.page-cluster" = lib.mkDefault 0;
     "vm.watermark_boost_factor" = lib.mkDefault 0;
     "vm.watermark_scale_factor" = lib.mkDefault 125;

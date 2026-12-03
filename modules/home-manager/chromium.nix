@@ -3,14 +3,25 @@
   lib,
   pkgs,
   ...
-}: {
+}: let
+  flags = file:
+    lib.replaceStrings ["/usr/share/omarchy/"] ["${config.home.homeDirectory}/.local/share/omarchy/"]
+    (builtins.readFile file);
+in {
   # Chromium browser configuration
-  # Flags are applied via XDG config file for Chromium/Chrome/Brave compatibility
 
   home.file.".local/share/omarchy/default/chromium/extensions/copy-url" = {
     source = ../../default/chromium/extensions/copy-url;
     recursive = true;
   };
+
+  # Downloads the page's video with yt-dlp through a native messaging host.
+  home.file.".local/share/omarchy/default/chromium/extensions/yt-dlp" = {
+    source = ../../default/chromium/extensions/yt-dlp;
+    recursive = true;
+  };
+  home.file.".local/share/omarchy/default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json".source =
+    ../../default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json;
 
   # Slims WhatsApp Web's chrome down and follows the system light/dark mode.
   home.file.".local/share/omarchy/default/chromium/extensions/whatsapp-slim" = {
@@ -31,30 +42,30 @@
     OMARCHY_PATH="$HOME/.local/share/omarchy" \
       $DRY_RUN_CMD "$HOME/.local/share/omarchy/bin/omarchy-install-chromium-copy-url" || true
   '';
-
-  xdg.configFile."chromium-flags.conf".text = ''
-    --ozone-platform=wayland
-    --ozone-platform-hint=wayland
-    --password-store=gnome-libsecret
-    --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
-    --load-extension=~/.local/share/omarchy/default/chromium/extensions/copy-url,~/.local/share/omarchy/default/chromium/extensions/whatsapp-slim
-    --no-default-browser-check
-    --no-first-run
-    # Chromium crash workaround for Wayland color management on Hyprland
-    # See https://github.com/hyprwm/Hyprland/issues/11957
-    --disable-features=WaylandWpColorManagerV1
+  home.activation.registerChromiumYtdlpHost = lib.hm.dag.entryAfter ["writeBoundary"] ''
+    OMARCHY_PATH="$HOME/.local/share/omarchy" \
+      $DRY_RUN_CMD "$HOME/.local/share/omarchy/bin/omarchy-install-chromium-ytdlp" || true
   '';
 
-  # Upstream config/chrome-flags.conf (4.6). Chrome ignores --load-extension;
-  # its extensions come from the managed policy (modules/nixos/browser-policies.nix).
-  xdg.configFile."chrome-flags.conf".text = ''
-    --ozone-platform=wayland
-    --ozone-platform-hint=wayland
-    --password-store=gnome-libsecret
-    --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar,AcceleratedVideoDecodeLinuxGL,AcceleratedVideoDecodeLinuxZeroCopyGL,AcceleratedVideoEncoder
-    --no-default-browser-check
-    --no-first-run
-  '';
+  # Upstream config/chromium-flags.conf and config/chrome-flags.conf, which the
+  # browser wrapper reads (packages/browser-with-flags.nix). The extensions are
+  # in $OMARCHY_PATH, not /usr/share/omarchy.
+  xdg.configFile."chromium-flags.conf".text = flags ../../config/chromium-flags.conf;
+  xdg.configFile."chrome-flags.conf".text = flags ../../config/chrome-flags.conf;
+
+  # bin/omarchy-install-browser seed_system_title_bar: a new Chrome or Brave
+  # profile starts on the system title bar, which gives it Omarchy's titlebar
+  # when it floats. A profile that exists keeps its own Preferences.
+  home.activation.seedBrowserSystemTitleBar = lib.hm.dag.entryAfter ["writeBoundary"] (
+    lib.concatMapStrings (profile: ''
+      prefs="${config.xdg.configHome}/${profile}/Default/Preferences"
+      if [ ! -e "$prefs" ]; then
+        run mkdir -p "$(dirname "$prefs")"
+        run ${pkgs.coreutils}/bin/tee "$prefs" <<<'{"browser":{"custom_chrome_frame":false}}' >/dev/null
+      fi
+    '') (lib.optional (config.omarchy.browser == "chrome") "google-chrome"
+      ++ lib.optional (config.omarchy.browser == "brave") "BraveSoftware/Brave-Browser")
+  );
 
   # Chromium preferences for dark mode. Chromium writes Preferences itself, so
   # a managed file (a read-only symlink) loses all other settings and makes the

@@ -25,7 +25,9 @@
 # toolkit writes on install and again at every boot.
 run=(omarchy-local-ai "$@")
 
-if [[ ${1:-} == "use" ]]; then
+# Nix deviation: Podman and the NVIDIA container toolkit come from the NixOS
+# config (modules/nixos/containers.nix, nvidia.nix), so nothing is installed here.
+if [[ ${1:-} == "use" && ! -e /etc/NIXOS ]]; then
   packages=(podman crun)
   if omarchy-hw-nvidia; then
     packages+=(nvidia-container-toolkit)
