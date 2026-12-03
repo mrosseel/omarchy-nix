@@ -5,9 +5,9 @@ inputs: {
   ...
 }: let
   cfg = config.omarchy;
-  system = pkgs.stdenv.hostPlatform.system;
-  hyprlandPkg = inputs.hyprland.packages.${system}.hyprland;
-  quickshellPkg = inputs.quickshell.packages.${system}.default;
+  patched = import ../../packages/patched.nix {inherit inputs pkgs;};
+  hyprlandPkg = patched.hyprland;
+  quickshellPkg = patched.quickshell;
 
   loginUser =
     if cfg.seamless_boot.username != null
@@ -74,7 +74,11 @@ in {
   # greetd's initial_session.
   services.greetd = {
     enable = true;
+    package = patched.greetd;
     settings = {
+      # bin/omarchy-system-login: greetd leaves the VT in the graphics mode
+      # that the boot splash set. The patched greetd reads this key.
+      terminal.text_mode = false;
       general.service = "omarchy-login";
       default_session = {
         command = "${greeter} ${loginUser}";

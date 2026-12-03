@@ -7,7 +7,8 @@ inputs: {
   # Omarchy 4 (quattro) targets rolling quickshell; nixpkgs' 0.3.0 left the
   # background reveal transition + network/weather panels broken. Use the
   # upstream quickshell flake instead of pkgs.quickshell.
-  quickshellBase = inputs.quickshell.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  patched = import ../../packages/patched.nix {inherit inputs pkgs;};
+  quickshellBase = patched.quickshell;
 
   # Theme backgrounds are webp since upstream a4219f8f, and Qt reads webp only
   # through the qtimageformats plugin. Arch pulls it in as the qt6-imageformats
@@ -119,8 +120,8 @@ in {
         PATH="${lib.makeBinPath [
           quickshellPkg
           pkgs.procps
-          # flake's hyprland (for hyprctl) — pkgs.hyprland would be a second, uncached build
-          inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland
+          # The session's Hyprland, for hyprctl. pkgs.hyprland is a second build.
+          patched.hyprland
           pkgs.coreutils
           pkgs.findutils
           pkgs.gnused

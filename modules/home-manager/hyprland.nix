@@ -6,7 +6,8 @@ inputs: {
 }: let
   cfg = config.omarchy;
 
-  hyprlandPkg = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+  # The Hyprland build with upstream's patches, the same one the greeter runs.
+  hyprlandPkg = (import ../../packages/patched.nix {inherit inputs pkgs;}).hyprland;
 
   # Titlebars for floating workspaces. A Hyprland plugin loads only into the
   # Hyprland it was built against, so build it against the session's Hyprland.

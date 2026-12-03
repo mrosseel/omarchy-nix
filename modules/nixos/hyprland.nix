@@ -18,7 +18,8 @@ inputs: {
 in {
   programs.hyprland = {
     enable = true;
-    package = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.hyprland;
+    # The Hyprland build with upstream's patches, the same one the greeter runs.
+    package = (import ../../packages/patched.nix {inherit inputs pkgs;}).hyprland;
     portalPackage = inputs.hyprland.packages.${pkgs.stdenv.hostPlatform.system}.xdg-desktop-portal-hyprland;
     withUWSM = true;
   };
@@ -28,6 +29,8 @@ in {
   # at the upstream Hyprland cache so consumers pull prebuilt binaries instead
   # of compiling the whole stack on every bump. Colocated with the package it
   # serves; appends to the default substituters, doesn't replace them.
+  # The patched Hyprland and aquamarine are not in this cache, so Nix builds
+  # those two. The cache still supplies the rest of the stack.
   nix.settings.extra-substituters = ["https://hyprland.cachix.org"];
   # The key that hyprland.cachix.org publishes. With a wrong key, Nix rejects
   # every substitute from the cache and builds Hyprland from source.
