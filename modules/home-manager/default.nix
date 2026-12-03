@@ -104,6 +104,7 @@ in {
     ./hyprland-preview-share-picker.nix
     ./hyprsunset.nix
     ./desktop-entries.nix
+    ./region.nix
     (import ./omarchy-shell.nix inputs)
     ./light-theme-monitor.nix
     ./battery-monitor.nix

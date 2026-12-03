@@ -45,6 +45,21 @@ lib: {
       default = "tokyo-night";
       description = "Theme to use for Omarchy configuration";
     };
+    region = lib.mkOption {
+      type = lib.types.enum ["global" "cn"];
+      default = "global";
+      description = ''
+        The edition this machine is for, as upstream's /etc/omarchy/region
+        (docs/regions.md). `global` has no regional additions.
+
+        `cn` is the China edition. It writes /etc/omarchy/region, so the
+        Hyprland hotkeys, the menus and `omarchy-region` follow it. It sets
+        the developer-tool mirrors in /etc/environment.d, seeds the RubyGems,
+        Bundler, Composer and Cargo mirror files into the home, and starts on
+        the Jade Horse theme. It also puts a China mirror of cache.nixos.org
+        first in the Nix substituters, in place of upstream's pacman mirrors.
+      '';
+    };
     primary_font = lib.mkOption {
       type = lib.types.str;
       default = "Liberation Sans 11";

@@ -26,5 +26,6 @@ in {
     ./tuning.nix
     ./kernel.nix
     ./settings.nix
+    ./region.nix
   ];
 }

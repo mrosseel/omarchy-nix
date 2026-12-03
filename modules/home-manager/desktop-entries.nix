@@ -12,24 +12,23 @@
     then "google-chrome.desktop"
     else "chromium-browser.desktop";
 
-  # The launchers default/regions/global/applications gives a new install,
-  # without the web apps (Basecamp, ChatGPT, Discord, the Google ones, HEY,
-  # Netflix, Spotify, WhatsApp, X, YouTube, Zoom): the port never installed
-  # web apps by default. foot.desktop comes from modules/home-manager/foot.nix.
-  launchers = [
-    "Activity Monitor"
-    "Game Vibes"
-    "Herdr"
-    "omarchy-agent"
-    "omarchy-browser"
-    "omarchy-launch-editor"
-    "omarchy-terminal"
-  ];
+  # The launchers default/regions/<region>/applications gives a new install,
+  # as omarchy-refresh-applications copies them. The port never installed web
+  # apps by default, so the list drops each launcher that starts a web app
+  # (omarchy-launch-webapp, omarchy-webapp-handler-*). foot.desktop comes from
+  # modules/home-manager/foot.nix.
+  desktopFile = name: ../../applications + "/${name}.desktop";
+  webApp = name:
+    lib.any (line: lib.hasPrefix "Exec=omarchy-launch-webapp " line || lib.hasPrefix "Exec=omarchy-webapp-handler-" line)
+    (lib.splitString "\n" (builtins.readFile (desktopFile name)));
+  launchers =
+    lib.filter (name: name != "" && !(lib.hasPrefix "#" name) && name != "foot" && !(webApp name))
+    (lib.splitString "\n" (builtins.readFile (../../default/regions + "/${cfg.region}/applications")));
 in {
   # omarchy-refresh-applications copies these from $OMARCHY_PATH/applications.
   home.file = lib.listToAttrs (map (name: {
       name = ".local/share/applications/${name}.desktop";
-      value.source = ../../applications + "/${name}.desktop";
+      value.source = desktopFile name;
     })
     launchers);
 

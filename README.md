@@ -181,6 +181,21 @@ omarchy = {
 `foot` is Omarchy 4's own default. It accepts xterm-style `-e`, so the terminal
 keybindings work unchanged whichever you pick.
 
+### Region
+
+```nix
+omarchy.region = "global";  # default; or "cn" for the China edition
+```
+
+The China edition writes `/etc/omarchy/region`. The web app hotkeys and the
+menus then use the services that work in mainland China. It sets mirrors for
+Node, npm, Go, rustup, pip, uv and hex.pm, and seeds mirror files for RubyGems,
+Bundler, Composer and Cargo into your home. It never replaces a file that you
+have. New machines start on the Jade Horse theme, unless you set
+`omarchy.theme`. In place of Omarchy's pacman mirrors, a China mirror of
+cache.nixos.org comes first in the Nix substituters. Rebuild to change the
+region. The Setup > Region > Edition menu only tells you which option to set.
+
 ### Shell (Bar)
 
 ```nix
