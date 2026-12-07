@@ -73,11 +73,20 @@ in {
 
   # etc/pam.d/omarchy-login: the sessions greetd starts get greetd's stack
   # after pam_env sets the session type and desktop that pam_systemd records.
+  # pam_gnome_keyring unlocks an existing login.keyring on a password login,
+  # and starts gnome-keyring-daemon when the session opens. The guard skips it
+  # when there is no login.keyring, so a passwordless Default_keyring install
+  # never gets one. ignore=ignore keeps autologin working: it calls
+  # pam_setcred without pam_authenticate.
+  # Nix deviation: the guard's PATH is the system profile, not /usr/bin.
   security.pam.services.omarchy-login.text = ''
     auth      include   greetd
+    auth      [success=ignore ignore=ignore default=1]  ${pkgs.linux-pam}/lib/security/pam_exec.so quiet quiet_log /bin/sh -c [PATH=/run/current-system/sw/bin; test -n "$PAM_USER" && home=$(getent passwd "$PAM_USER" | cut -d: -f6) && test -n "$home" && test -f "$home/.local/share/keyrings/login.keyring"]
+    -auth     optional  ${pkgs.gnome-keyring}/lib/security/pam_gnome_keyring.so
     account   include   greetd
     session   required  ${pkgs.linux-pam}/lib/security/pam_env.so conffile=${splash}/login-session.env readenv=0
     session   include   greetd
+    -session  optional  ${pkgs.gnome-keyring}/lib/security/pam_gnome_keyring.so auto_start
   '';
 
   # Upstream strips the gnome-keyring lines from the login stack, so no

@@ -35,7 +35,7 @@
     then withFlags pkgs.brave ["brave"] "brave-flags.conf"
     else if cfg.browser == "chrome"
     then withFlags pkgs.google-chrome ["google-chrome" "google-chrome-stable"] "chrome-flags.conf"
-    else withFlags pkgs.chromium ["chromium"] "chromium-flags.conf";
+    else withFlags pkgs.chromium ["chromium" "chromium-browser"] "chromium-flags.conf";
   cards = pkgs.callPackage ../packages/cards.nix {};
   checkmate = pkgs.callPackage ../packages/checkmate.nix {};
   pi-coding-agent = pkgs.callPackage ../packages/pi-coding-agent.nix {};
@@ -161,7 +161,12 @@ in {
 
       # TUIs
       lazygit
-      btop
+      # install/hardware/amd/rocm.sh: btop reads AMD cards through rocm-smi.
+      (
+        if cfg.hardware.amd_gpu.enable
+        then btop-rocm
+        else btop
+      )
       powertop
       fastfetch
       gum

@@ -300,6 +300,12 @@ in {
     # modules and udev rules and adds the user to the openrazer group. Upstream
     # does not run the OpenRazer daemon, so hardware.openrazer is not used.
     # bin/omarchy-theme-set-keyboard-razer writes the color.
+    # install/hardware/amd/rocm.sh: AMD's counterparts of nvidia-smi. btop-rocm
+    # replaces btop in modules/packages.nix.
+    (lib.mkIf hw.amd_gpu.enable {
+      environment.systemPackages = with pkgs.rocmPackages; [rocminfo amdsmi rocm-smi];
+    })
+
     (lib.mkIf hw.razer.enable {
       boot.extraModulePackages = [config.boot.kernelPackages.openrazer];
       services.udev.packages = [config.boot.kernelPackages.openrazer];

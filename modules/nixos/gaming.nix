@@ -37,10 +37,9 @@ in {
     # 32-bit GPU libraries (default-on with umbrella; required by most games)
     # Also wires up Vulkan video driver hint per upstream "Set vulkan video driver"
     (lib.mkIf gaming.gpuLib32.enable {
-      hardware.opengl = {
+      hardware.graphics = {
         enable = true;
-        driSupport = true;
-        driSupport32Bit = true;
+        enable32Bit = true;
       };
     })
 
@@ -48,9 +47,14 @@ in {
     (lib.mkIf gaming.xboxControllers.enable {
       hardware.xone.enable = lib.mkDefault true;
       hardware.xpadneo.enable = lib.mkDefault true;
+      # migrations/1796190364.sh: BlueZ device privacy, so Bluetooth LE Xbox
+      # controllers keep their pairing. Upstream turns it on for new installs
+      # with nothing paired, and on existing ones only where the Xbox installer
+      # ran. NixOS cannot tell a new install, so this follows the Xbox option.
+      # Other LE devices paired before the change can need pairing again.
+      hardware.bluetooth.settings.General.Privacy = lib.mkDefault "device";
       boot.kernelModules = ["uinput"];
       environment.systemPackages = with pkgs; [
-        xboxdrv
         linuxConsoleTools
       ];
       services.udev.extraRules = ''

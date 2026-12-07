@@ -36,6 +36,14 @@ in {
     "d /etc/chromium/policies/managed 0777 root root -"
     "d /etc/brave/policies/managed 0777 root root -"
     "d /etc/opt/chrome/policies/managed 0777 root root -"
+
+    # etc/tmpfiles.d/omarchy-chromium.conf: systemd-tmpfiles-clean must not
+    # delete the browser's singleton directories in /tmp. Without
+    # SingletonCookie a second browser process starts and loses the saved
+    # passwords.
+    "x /tmp/org.chromium.Chromium.*"
+    "x /tmp/.com.google.Chrome.*"
+    "x /tmp/com.google.Chrome.*"
   ];
 
   environment.etc =

@@ -36,6 +36,14 @@ pkgs.symlinkJoin {
 
     # The desktop entries of some browsers start the unwrapped binary by its
     # store path. Start the browser by name, so the entry runs this wrapper.
+    # The chromium wrapper links share/applications as one directory, so make
+    # it a directory of this package before its entries change.
+    if [ -L $out/share/applications ]; then
+      entries=$(readlink -f $out/share/applications)
+      rm $out/share/applications
+      mkdir $out/share/applications
+      ln -s $entries/* $out/share/applications/
+    fi
     if [ -d $out/share/applications ]; then
       for entry in $out/share/applications/*.desktop; do
         target=$(readlink -f "$entry")

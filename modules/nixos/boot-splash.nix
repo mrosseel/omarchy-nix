@@ -83,8 +83,8 @@ inputs: {
     # Nix deviation: systemd starts the splash in the cgroup of its unit,
     # where it stays after switch_root, not in the root cgroup or init.scope.
     substituteInPlace $out/stop \
-      --replace-fail '"" | "0::/" | "0::/init.scope")' \
-        '"" | "0::/" | "0::/init.scope" | "0::/system.slice/omarchy-splash.service")'
+      --replace-fail '"" | "/" | "/init.scope")' \
+        '"" | "/" | "/init.scope" | "/system.slice/omarchy-splash.service")'
 
     # Nix deviation: PID 1 of a systemd initrd is systemd, not init. The
     # power button turns the machine off while PID 1 runs from the same root
@@ -104,8 +104,8 @@ inputs: {
     patchShebangs $out/hold $out/shutdown-handoff
     # Nix deviation: the splash's sway is in the cgroup of its unit (see stop).
     substituteInPlace $out/hold \
-      --replace-fail '[[ $cgroup == "0::/" || $cgroup == "0::/init.scope" ]]' \
-        '[[ $cgroup == "0::/" || $cgroup == "0::/init.scope" || $cgroup == "0::/system.slice/omarchy-splash.service" ]]'
+      --replace-fail '[[ $cgroup == "/" || $cgroup == "/init.scope" ]]' \
+        '[[ $cgroup == "/" || $cgroup == "/init.scope" || $cgroup == "/system.slice/omarchy-splash.service" ]]'
   '';
 
   # The programs the scripts run by name. busybox gives the rest, as in

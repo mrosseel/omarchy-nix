@@ -444,6 +444,11 @@ lib: {
     hardware = lib.mkOption {
       type = lib.types.submodule {
         options = {
+          amd_gpu.enable = lib.mkOption {
+            type = lib.types.bool;
+            default = false;
+            description = "AMD GPUs: AMD's counterparts of nvidia-smi (rocminfo, amd-smi, rocm-smi) and btop built with ROCm, so btop's GPU panel shows the card. Upstream install/hardware/amd/rocm.sh installs these when it finds an AMD GPU on x86.";
+          };
           apple_brcmfmac_supplicant.enable = lib.mkOption {
             type = lib.types.bool;
             default = false;

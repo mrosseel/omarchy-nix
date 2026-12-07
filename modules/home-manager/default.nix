@@ -628,6 +628,9 @@ in {
     Service = {
       Type = "exec";
       ExecStart = "%h/.local/share/omarchy/bin/omarchy-launch-browser-prewarm";
+      # The browser leaves this cgroup at startup, so it is asked to quit before
+      # systemd kills the helpers it needs to shut down cleanly.
+      ExecStop = "%h/.local/share/omarchy/bin/omarchy-cmd-browser-prewarm-stop";
       StandardOutput = "null";
       StandardError = "null";
       Restart = "on-failure";
