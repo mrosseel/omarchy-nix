@@ -259,21 +259,6 @@ in {
       boot.kernelParams = ["amdgpu.dcdebugmask=0x2" "iommu.passthrough=1"];
     }))
 
-    # Intel Meteor Lake AX211 Wi-Fi 6E (PCI 8086:7e40): power save on.
-    # Mirrors install/hardware/intel/fix-ax211-wifi-powersave.sh. Upstream
-    # matches the AX211 interface names it finds at install time. NixOS writes
-    # the config at build time, before the interface exists, so it uses the
-    # fallback match of the upstream script. Do not enable this option on a
-    # machine that also has an Intel Wi-Fi 7 card (BE200, BE201, BE211).
-    (lib.mkIf hw.intel_ax211_wifi_powersave.enable {
-      # NetworkManager reads the [connection] section last, so this section
-      # overrides the global wifi.powersave = 2 from tuning.nix.
-      networking.networkmanager.settings."connection-intel-ax211-wifi-powersave" = {
-        "match-device" = "driver:iwlwifi";
-        "wifi.powersave" = 3;
-      };
-    })
-
     # MediaTek MT7925 and AMD RZ717 Wi-Fi 7 and Bluetooth cards (PCI 14c3:7925,
     # 14c3:0717). Mirrors install/hardware/fix-mt7925-bluetooth.sh and
     # default/systemd/system/omarchy-mt7925-bluetooth-shutdown.service. The

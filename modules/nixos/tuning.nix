@@ -5,6 +5,19 @@
   ...
 }: let
   lowMemory = config.omarchy.low_memory.enable;
+  compressedSwap = config.omarchy.compressed_swap.enable || lowMemory;
+  memoryFloor =
+    if lowMemory
+    then "12.5%"
+    else "1G";
+  # Upstream pins PATH to /usr when root runs the script (udev, dispatcher).
+  # Nix deviation: pin it to the store instead.
+  wifiPowersave = pkgs.writeScript "omarchy-network-wifi-powersave" (
+    builtins.replaceStrings
+    ["export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin"]
+    ["export PATH=${lib.makeBinPath [pkgs.coreutils pkgs.iw pkgs.networkmanager pkgs.util-linux]}"]
+    (builtins.readFile ../../bin/omarchy-network-wifi-powersave)
+  );
 in {
   # Memory / swap tuning ported from quattro's etc/ drop-ins:
   #   default/systemd/zram-generator.conf.d/90-omarchy.conf
@@ -13,6 +26,8 @@ in {
   #   etc/sysctl.d/90-omarchy-arp.conf
   #   etc/systemd/logind.conf.d/20-inhibit-delay.conf
   #   etc/NetworkManager/conf.d/omarchy-wifi-powersave.conf
+  #   etc/NetworkManager/dispatcher.d/90-omarchy-{wifi-powersave,resync-time}
+  #   etc/udev/rules.d/99-omarchy-wifi-powersave.rules
 
   # Compressed swap in RAM, capped at the smaller of half of RAM and 8 GiB.
   # Browser pages and local AI model buffers compress at about 1.6-1.9:1, so a
@@ -21,23 +36,23 @@ in {
   # discard=pages frees swapped pages at runtime without the boot-time scan of
   # the default discard=once.
   #
-  # install/hardware/low-memory.sh: on 8 GiB or less, half of RAM leaves too
-  # little swap before oomd's 90% swap limit. There, zram is as large as RAM
-  # with zstd (about 3:1 on browser pages) and no cap.
+  # install/hardware/low-memory.sh: on 16 GiB or less, half of RAM runs out of
+  # swap well before RAM-backed compression would. There, zram is as large as
+  # RAM with zstd (about 3:1 on browser pages) and no cap.
   zramSwap = {
     enable = lib.mkDefault true;
     algorithm = lib.mkDefault (
-      if lowMemory
+      if compressedSwap
       then "zstd"
       else "lzo-rle"
     );
     memoryPercent = lib.mkDefault (
-      if lowMemory
+      if compressedSwap
       then 100
       else 50
     );
     memoryMax = lib.mkDefault (
-      if lowMemory
+      if compressedSwap
       then null
       else 8 * 1024 * 1024 * 1024
     );
@@ -62,11 +77,11 @@ in {
 
     # Prefer reclaiming clean page cache (local AI model weights, build
     # artifacts) to swapping out live desktop pages. 1, not 0, still swaps to
-    # zram once physical RAM is full. On 8 GiB or less, 100 compresses cold
+    # zram once physical RAM is full. On 16 GiB or less, 100 compresses cold
     # app.slice pages into zram, where session.slice stays in RAM
     # (install/hardware/low-memory.sh).
     "vm.swappiness" = lib.mkDefault (
-      if lowMemory
+      if compressedSwap
       then 100
       else 1
     );
@@ -137,30 +152,36 @@ in {
     enableUserSlices = false;
   };
 
-  # quattro default/systemd/user/app.slice.d/10-oomd.conf. Swap kill is the
-  # backstop for the slower shape of the same problem, where swap fills before
-  # pressure spikes; it uses the global SwapUsedLimit.
+  # quattro default/systemd/user/app.slice.d/10-oomd.conf. Pressure is the
+  # only trigger. A swap kill takes the app that holds the most swap, and that
+  # is the idle browser with swapped-out cold tabs, not the app that eats
+  # memory. When memory runs out first, the kernel OOM killer acts instead.
   systemd.user.slices."app" = {
     overrideStrategy = "asDropin";
-    sliceConfig = {
-      ManagedOOMMemoryPressure = "kill";
-      ManagedOOMSwap = "kill";
-    };
+    sliceConfig.ManagedOOMMemoryPressure = "kill";
   };
 
   # Kyber keeps reads in their own queue and throttles the depth it submits to
   # hold a 2ms read latency target, so interactive reads keep flowing while a
-  # large build, copy, or package upgrade floods the disk with writes. The
-  # kernel's own pick (none or mq-deadline, depending on the device) does not
-  # regulate latency once the queue fills. Whole disks only: partitions have no
-  # scheduler of their own, and zram is memory with nothing to schedule.
+  # large build, copy, or package upgrade floods slower SATA, MMC, or virtual
+  # disks with writes. NVMe drives keep the kernel default: Kyber throttles
+  # parallel NVMe queue depth and cuts throughput. Whole disks only: partitions
+  # have no scheduler of their own, and zram is memory with nothing to schedule.
   # (quattro etc/udev/rules.d/60-omarchy-io-scheduler.rules)
   #
   # ntsync is quattro install/config/ntsync.sh: Proton and Wine use native NT
   # synchronization instead of fsync/esync.
   boot.kernelModules = ["kyber-iosched" "ntsync"];
   services.udev.extraRules = ''
-    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="nvme*|sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"
+    ACTION=="add|change", SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd*|mmcblk*|vd*", ATTR{queue/scheduler}="kyber"
+
+    # quattro etc/udev/rules.d/71-omarchy-accel-uaccess.rules. The logged-in
+    # local user gets DRM accelerator devices such as the Intel NPU.
+    SUBSYSTEM=="accel", KERNEL=="accel*", TAG+="uaccess"
+
+    # quattro etc/udev/rules.d/99-omarchy-wifi-powersave.rules. Re-evaluate
+    # Wi-Fi power save on verified radios when AC power comes or goes.
+    ACTION=="change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains|USB*", RUN+="${pkgs.systemd}/bin/systemd-run --no-block --collect ${wifiPowersave} auto"
   '';
 
   # quattro etc/udev/rules.d/60-omarchy-nvme-tuning.rules. Cap the NVMe APST
@@ -174,13 +195,15 @@ in {
   ];
 
   # quattro etc/tmpfiles.d/omarchy-{thp,intel-hwp-boost,power-profiles}.conf.
-  # Transparent huge pages only for processes that ask (madvise), and no
-  # khugepaged compaction. Intel HWP boosts the clock on I/O wakeups. Both are
+  # Transparent huge pages only for processes that ask (madvise). Their faults
+  # fall back to base pages while kswapd and kcompactd compact in the
+  # background, and khugepaged does no compaction. Intel HWP boosts the clock on I/O wakeups. Both are
   # boot-only, so a manual change stays until reboot. power-profiles-daemon
   # keeps balanced on balance_performance on battery: Omarchy switches the
   # profiles itself.
   systemd.tmpfiles.rules = [
     "w! /sys/kernel/mm/transparent_hugepage/enabled - - - - madvise"
+    "w! /sys/kernel/mm/transparent_hugepage/defrag - - - - defer"
     "w! /sys/kernel/mm/transparent_hugepage/khugepaged/defrag - - - - 0"
     "w! /sys/devices/system/cpu/intel_pstate/hwp_dynamic_boost - - - - 1"
     "d /var/lib/power-profiles-daemon 0755 root root -"
@@ -209,22 +232,26 @@ in {
   systemd.user.settings.Manager.DefaultTimeoutStopSec = "2s";
 
   # quattro etc/systemd/system/{user.slice,user-.slice,user@.service}.d and
-  # etc/systemd/user/session.slice.d. memory.low is delegated down to
+  # etc/systemd/user/session.slice.d. memory.min is delegated down to
   # session.slice, which keeps the compositor, shell and audio out of swap with
-  # a higher CPU weight. app.slice stays the only systemd-oomd candidate.
-  systemd.slices."user".sliceConfig.MemoryLow = "768M";
-  systemd.slices."user-".sliceConfig.MemoryLow = "768M";
+  # a higher CPU weight. It is hard protection: soft MemoryLow gives way when
+  # app.slice has used all other memory, and the compositor then stalls on its
+  # own page faults. app.slice stays the only systemd-oomd candidate.
+  # install/hardware/low-memory.sh: the 1G floor is sized for 8 GiB. On less,
+  # it is an eighth of RAM, so the session is not the OOM victim.
+  systemd.slices."user".sliceConfig.MemoryMin = memoryFloor;
+  systemd.slices."user-".sliceConfig.MemoryMin = memoryFloor;
   systemd.services."user@" = {
     overrideStrategy = "asDropin";
     wants = ["omarchy-high-memory.service"];
     after = ["omarchy-high-memory.service"];
-    serviceConfig.MemoryLow = "768M";
+    serviceConfig.MemoryMin = memoryFloor;
   };
   systemd.user.slices."session" = {
     overrideStrategy = "asDropin";
     sliceConfig = {
       MemorySwapMax = 0;
-      MemoryLow = "768M";
+      MemoryMin = memoryFloor;
       CPUWeight = 500;
     };
   };
@@ -269,10 +296,43 @@ in {
   # exits at once on ThinkPads with Lenovo DYTC thermal management.
   systemd.services.thermald.unitConfig.ConditionPathExists = lib.mkIf config.services.thermald.enable "!/sys/devices/platform/thinkpad_acpi/dytc_lapmode";
 
-  # Keep Wi-Fi power save off: it trades 20-300ms latency spikes on idle links
-  # for a fraction of a watt, and broken firmware (Intel BE200/BE211) drops the
-  # link outright when it naps.
+  # Start every Wi-Fi connection with power save off, so desktops, laptops on
+  # AC, and broken firmware (Intel BE200/BE201/BE211, Qualcomm QCC2072) never
+  # get idle-link latency spikes, silent TX stalls or link drops. On battery,
+  # omarchy-network-wifi-powersave turns power save on for verified radios.
   networking.networkmanager.settings.connection = {
     "wifi.powersave" = 2;
   };
+
+  # etc/sudoers.d/omarchy-network-speedtest. A speed test first aborts the
+  # multi-band scan that the network panel starts, and that needs
+  # CAP_NET_ADMIN. Only `iw dev <iface> scan abort` is passwordless.
+  security.sudo.extraConfig = ''
+    %wheel ALL=(root) NOPASSWD: /run/current-system/sw/bin/iw ^dev [A-Za-z0-9_][A-Za-z0-9_.-]* scan abort$
+  '';
+
+  networking.networkmanager.dispatcherScripts = [
+    {
+      # 90-omarchy-wifi-powersave: re-apply battery-only power save after a
+      # wireless connection comes up.
+      source = pkgs.writeShellScript "90-omarchy-wifi-powersave" ''
+        iface=''${1:-}
+        action=''${2:-}
+        [[ $action == "up" && -n $iface && -d /sys/class/net/$iface/wireless ]] || exit 0
+        exec ${wifiPowersave} auto "$iface"
+      '';
+    }
+    {
+      # 90-omarchy-resync-time: timesyncd learns about network changes only
+      # from systemd-networkd. Resync as soon as a connection with a gateway
+      # comes up, so a clock that is wrong after a resume does not stay wrong
+      # until the next poll.
+      source = pkgs.writeScript "90-omarchy-resync-time" (
+        builtins.replaceStrings
+        ["#!/bin/bash\n" "systemctl --no-block"]
+        ["#!${pkgs.bash}/bin/bash\nPATH=${pkgs.coreutils}/bin:$PATH\n" "${pkgs.systemd}/bin/systemctl --no-block"]
+        (builtins.readFile ../../etc/NetworkManager/dispatcher.d/90-omarchy-resync-time)
+      );
+    }
+  ];
 }

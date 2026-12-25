@@ -410,10 +410,21 @@ lib: {
       type = lib.types.bool;
       default = false;
       description = ''
-        Tune memory for a machine with 8 GiB of RAM or less: zram as large as
-        RAM with zstd, vm.swappiness 100, and Memory Saver forced on in
-        Chromium, Chrome and Brave. Upstream install/hardware/low-memory.sh
-        turns this on at install time when MemTotal is 9 GiB or less.
+        Tune memory for a machine with 8 GiB of RAM or less: the desktop's
+        memory floors become an eighth of RAM, Memory Saver is forced on in
+        Chromium, Chrome and Brave, and compressed_swap is on. Upstream
+        install/hardware/low-memory.sh turns this on at install time when
+        MemTotal is 9 GiB or less.
+      '';
+    };
+    compressed_swap.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Tune swap for a machine with 16 GiB of RAM or less: zram as large as
+        RAM with zstd and vm.swappiness 100. low_memory turns it on too. Upstream
+        install/hardware/low-memory.sh turns this on at install time when
+        MemTotal is 17 GiB or less.
       '';
     };
     kernel = lib.mkOption {
@@ -478,11 +489,6 @@ lib: {
             type = lib.types.bool;
             default = false;
             description = "Elgato Cam Link 4K: hide the raw 4:3 capture node and relay it as a fixed 1280x720 16:9 virtual camera through v4l2-relayd + v4l2loopback.";
-          };
-          intel_ax211_wifi_powersave.enable = lib.mkOption {
-            type = lib.types.bool;
-            default = false;
-            description = "Intel Meteor Lake AX211 Wi-Fi 6E (PCI 8086:7e40): turn Wi-Fi power save on for iwlwifi devices. Omarchy turns it off for all other cards. On the AX211 it lets the CPU reach Package C10 and saves about 0.7 W. Do not enable it on a machine that also has an Intel Wi-Fi 7 card.";
           };
           intel_ptl_fred.enable = lib.mkOption {
             type = lib.types.bool;
